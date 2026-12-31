@@ -95,39 +95,48 @@ jobs:
                   out.write(name + "\ttests=" + str(t) + "\tfailed=" + str(b) + "\tskipped=" + str(s) + "\n")
               out.write("TOTAL\ttests=" + str(total) + "\tfailed=" + str(bad) + "\n")
           PY
-      - name: Build once, then run the app tests
-        env:
-          FILTERS: ${{ inputs.filters }}
+      - name: Build the app unit-test variant
+        timeout-minutes: 45
         run: |
           START=$(date +%s)
           set +e
           java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain \
-            :app:assembleDebugUnitTest --no-daemon --build-cache -Dorg.gradle.workers.max=4 > /tmp/build.log 2>&1
-          brc=$?
-          MID=$(date +%s)
-          echo "build: $((MID-START))s exit=$brc"
-          if [ $brc -ne 0 ]; then
-            echo "BUILD FAILED — last lines:"
-            grep -E "^e: |error:|FAILURE:|What went wrong|Caused by" /tmp/build.log | head -40
-            echo "build FAIL exit=$brc" >> summary.txt
-            python3 /tmp/summarise.py
-            exit 0
+            :app:assembleDebugUnitTest --console=plain --build-cache \
+            -Dorg.gradle.workers.max=4 > /tmp/build.log 2>&1
+          rc=$?
+          echo "build: $(($(date +%s)-START))s exit=$rc"
+          echo "--- build tail ---"
+          tail -30 /tmp/build.log
+          if [ $rc -ne 0 ]; then
+            echo "BUILD FAILED — errors:"
+            grep -E "^e: |error:|FAILURE:|What went wrong|Caused by" /tmp/build.log | head -60
+            echo "build FAIL exit=$rc" >> summary.txt
+            python3 /tmp/summarise.py || true
+            exit $rc
           fi
+      - name: Run the app unit tests
+        timeout-minutes: 30
+        env:
+          FILTERS: ${{ inputs.filters }}
+        run: |
           ARGS=""
           if [ -n "$FILTERS" ]; then
             for f in $(echo "$FILTERS" | tr ',' ' '); do ARGS="$ARGS --tests $f"; done
           fi
+          START=$(date +%s)
+          set +e
           java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain \
-            :app:testDebugUnitTest --no-daemon --build-cache -Dorg.gradle.workers.max=4 $ARGS > /tmp/test.log 2>&1
-          trc=$?
-          END=$(date +%s)
-          echo "tests: $((END-MID))s exit=$trc"
-          if [ $trc -ne 0 ]; then
+            :app:testDebugUnitTest --console=plain --build-cache \
+            -Dorg.gradle.workers.max=4 $ARGS > /tmp/test.log 2>&1
+          rc=$?
+          echo "tests: $(($(date +%s)-START))s exit=$rc"
+          if [ $rc -ne 0 ]; then
             echo "FAILED CLASSES — first assertion lines:"
             grep -E "^[a-zA-Z0-9_.]+ > .* FAILED|expected:|but was:|java.lang.AssertionError" /tmp/test.log | head -60
           fi
           set -e
           python3 /tmp/summarise.py
+          exit $rc
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -155,7 +164,7 @@ jobs:
         run: |
           START=$(date +%s)
           java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain \
-            :app:assembleDebugUnitTest --no-daemon --build-cache -Dorg.gradle.workers.max=4
+            :app:assembleDebugUnitTest --build-cache -Dorg.gradle.workers.max=4
           echo "warm build: $(( $(date +%s) - START ))s"
       - uses: actions/cache@v4
         with:
@@ -232,7 +241,7 @@ jobs:
             fi
             set +e
             timeout 20m java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain \
-              :app:testDebugUnitTest --no-daemon --build-cache -Dorg.gradle.workers.max=4 --tests "$c" > /tmp/class.log 2>&1
+              :app:testDebugUnitTest --build-cache -Dorg.gradle.workers.max=4 --tests "$c" > /tmp/class.log 2>&1
             rc=$?
             set -e
             if [ $rc -eq 0 ]; then echo "ok   $c"; else echo "FAIL $c (exit $rc)"; echo "$c FAIL exit=$rc" >> summary.txt; fi
@@ -294,7 +303,7 @@ jobs:
           START=$(date +%s)
           set +e
           java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain \
-            :app:assembleDebug --no-daemon --build-cache -Dorg.gradle.workers.max=4 > /tmp/apk.log 2>&1
+            :app:assembleDebug --build-cache -Dorg.gradle.workers.max=4 > /tmp/apk.log 2>&1
           rc=$?
           echo "assembleDebug: $(($(date +%s)-START))s exit=$rc"
           if [ $rc -ne 0 ]; then
