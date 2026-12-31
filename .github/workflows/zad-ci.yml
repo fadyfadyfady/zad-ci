@@ -632,6 +632,24 @@ jobs:
           stat -c 'bytes: %s' "$APK"
           sha256sum "$APK"
           echo "APK_NAME=$(basename "$APK")" >> "$GITHUB_ENV"
+      - name: Prove the APK on the log, so nobody has to download it
+        run: |
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          echo "--- integrity ---"
+          unzip -t "$APK" | tail -2
+          echo "--- package ---"
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | tail -1)
+          if [ -z "$AAPT" ]; then AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt 2>/dev/null | tail -1); fi
+          echo "aapt: $AAPT"
+          "$AAPT" dump badging "$APK" 2>/dev/null | head -5
+          echo "--- signature ---"
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | tail -1)
+          echo "apksigner: $APKSIGNER"
+          "$APKSIGNER" verify --print-certs "$APK" 2>&1 | head -5
+          echo "--- contents ---"
+          unzip -l "$APK" | tail -3
+          echo "drawable entries: $(unzip -l "$APK" | grep -c 'res/drawable')"
+          echo "dex files: $(unzip -l "$APK" | grep -c 'classes.*\.dex')"
       - uses: actions/upload-artifact@v4
         with:
           name: zad-apk-${{ github.run_id }}-${{ env.TREE_SHA }}
