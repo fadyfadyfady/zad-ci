@@ -30,6 +30,10 @@ on:
         description: "Comma-separated test class filters (single job only)."
         required: false
         default: ""
+      apk:
+        description: "1 = build a debug APK and upload it as an artifact. Nothing else runs."
+        required: false
+        default: "0"
 
 permissions:
   contents: read
@@ -236,3 +240,71 @@ jobs:
           path: summary.txt
           if-no-files-found: warn
           retention-days: 7
+
+  # Debug APK on the runner (decision 2026-12-31: the APK is built here, not on
+  # the 1-core box and not on any agent machine — those cannot hold a 15-minute
+  # build). Dispatch only, and only when apk=1, so it never competes with the
+  # test job. The artifact carries the date and the private repository's commit
+  # so an APK can always be traced to the tree it came from.
+  build-apk:
+    if: inputs.apk == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.PRIVATE_REPO }}
+          ssh-key: ${{ secrets.ZAD_DEPLOY_KEY }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Point Gradle at the runner's SDK
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "sdk.dir=$SDK" > local.properties
+          echo "local.properties -> sdk.dir=$SDK"
+          ls "$SDK/platforms" | tail -3
+      - name: Make sure a debug keystore exists
+        run: |
+          KS="$HOME/.android/debug.keystore"
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$KS" ]; then
+            keytool -genkeypair -v -keystore "$KS" -storepass android -keypass android \
+              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          ls -l "$KS"
+      - name: Record which tree this APK comes from
+        run: |
+          SHA=$(git rev-parse --short HEAD)
+          echo "TREE_SHA=$SHA" >> "$GITHUB_ENV"
+          echo "tree commit: $SHA ($(git log -1 --format=%s))"
+      - name: assembleDebug
+        run: |
+          START=$(date +%s)
+          set +e
+          java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain \
+            :app:assembleDebug --no-daemon --build-cache -Dorg.gradle.workers.max=4 > /tmp/apk.log 2>&1
+          rc=$?
+          echo "assembleDebug: $(($(date +%s)-START))s exit=$rc"
+          if [ $rc -ne 0 ]; then
+            grep -E "^e: |error:|FAILURE:|What went wrong|Caused by" /tmp/apk.log | head -60
+            exit $rc
+          fi
+          ls -l app/build/outputs/apk/debug/
+      - name: Checksums and size
+        run: |
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          echo "apk: $APK"
+          stat -c 'bytes: %s' "$APK"
+          sha256sum "$APK"
+          echo "APK_NAME=$(basename "$APK")" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zad-apk-${{ github.run_id }}-${{ env.TREE_SHA }}
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
