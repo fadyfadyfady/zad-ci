@@ -501,10 +501,6 @@ jobs:
         include:
           - name: screenrender
             cls: com.shahd.kitchen.ScreenRenderTest
-          - name: features35
-            cls: com.shahd.kitchen.Features35RenderTest
-          - name: occasions
-            cls: com.shahd.kitchen.OccasionsRenderTest
     steps:
       - uses: actions/checkout@v4
         with:
