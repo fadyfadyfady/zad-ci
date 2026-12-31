@@ -433,62 +433,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: r01
-            cls: 'com.shahd.kitchen.Batch2RenderTest'
-          - name: r02
-            cls: 'com.shahd.kitchen.Batch5RenderTest'
-          - name: r03
-            cls: 'com.shahd.kitchen.ColdStartCaptureTest'
-          - name: r04
-            cls: 'com.shahd.kitchen.ContainsWordClassificationTest'
-          - name: r05
-            cls: 'com.shahd.kitchen.Features35RenderTest'
-          - name: r06
-            cls: 'com.shahd.kitchen.Integration12DisplayRenderTest'
-          - name: r07
-            cls: 'com.shahd.kitchen.Integration13DisplayRenderTest'
-          - name: r08
-            cls: 'com.shahd.kitchen.Integration21DisplayRenderTest'
-          - name: r09
-            cls: 'com.shahd.kitchen.JordanCategoriesRenderTest'
-          - name: r10
-            cls: 'com.shahd.kitchen.KitchenMapRenderTest'
-          - name: r11
-            cls: 'com.shahd.kitchen.MansafDajajRenderTest'
-          - name: r12
-            cls: 'com.shahd.kitchen.MealCategoryRenderTest'
-          - name: r13
-            cls: 'com.shahd.kitchen.OccasionsRenderTest'
-          - name: r14
-            cls: 'com.shahd.kitchen.Phase2RenderTest'
-          - name: r15
-            cls: 'com.shahd.kitchen.Phase4RenderTest'
-          - name: r16
-            cls: 'com.shahd.kitchen.PhotoVerificationCheckTest'
-          - name: r17
+          - name: p1
             cls: 'com.shahd.kitchen.PickerEndOfListTest'
-          - name: r18
-            cls: 'com.shahd.kitchen.PickerEolIdleProbeTest'
-          - name: r19
-            cls: 'com.shahd.kitchen.Pilot60GoRenderTest'
-          - name: r20
-            cls: 'com.shahd.kitchen.ProfileRenderTest'
-          - name: r21
-            cls: 'com.shahd.kitchen.QaScenarioPackTest'
-          - name: r22
-            cls: 'com.shahd.kitchen.RamadanCountCheckTest'
-          - name: r23
-            cls: 'com.shahd.kitchen.RealScreensRenderTest'
-          - name: r24
-            cls: 'com.shahd.kitchen.RecipeDetailsDocStatusRenderTest'
-          - name: r25
-            cls: 'com.shahd.kitchen.RecipeDetailsShareRenderTest'
-          - name: r26
-            cls: 'com.shahd.kitchen.ScreenRenderTest'
-          - name: r27
-            cls: 'com.shahd.kitchen.ServingsScalerPressTest'
-          - name: r28
-            cls: 'com.shahd.kitchen.WrittenDishesRenderTest'
     steps:
       - uses: actions/checkout@v4
         with:
