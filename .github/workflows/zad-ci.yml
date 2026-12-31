@@ -435,6 +435,10 @@ jobs:
         include:
           - name: p1
             cls: 'com.shahd.kitchen.PickerEndOfListTest'
+          - name: z1
+            cls: 'com.shahd.kitchen.ZeroDurationLibrarySweepTest'
+          - name: a1
+            cls: 'com.shahd.kitchen.AtlasRenderTest'
     steps:
       - uses: actions/checkout@v4
         with:
