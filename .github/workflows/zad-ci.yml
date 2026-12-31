@@ -433,10 +433,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: o1
-            cls: 'com.shahd.kitchen.OccasionsRenderTest'
-          - name: z1
-            cls: 'com.shahd.kitchen.ZeroDurationLibrarySweepTest'
+          - name: ramadan
+            cls: 'com.shahd.kitchen.RamadanCountCheckTest'
     steps:
       - uses: actions/checkout@v4
         with:
