@@ -8,6 +8,12 @@ name: zad-ci
 # Manual dispatch only — no push trigger, no schedule — so a fork cannot start it.
 # Nothing with content is uploaded or printed: each job ends with a count of
 # passed/failed tests per class, and the raw Gradle output stays on the runner.
+#
+# 2026-12-31 restructure: ten shards each compiled the whole app module from
+# scratch, so ten builds ran in parallel and no test class finished in 22 minutes.
+# Default is now ONE job that builds once and runs the whole :app suite. The shard
+# path stays behind shards=1 and now starts with a build job that warms a cache of
+# ~/.gradle and the build directories, keyed on the source hash.
 
 on:
   workflow_dispatch:
@@ -17,9 +23,9 @@ on:
         required: false
         default: "app"
       shards:
-        description: "1 = ten parallel shards; anything else = one job."
+        description: "1 = build once, then ten parallel shards. Anything else = one full run."
         required: false
-        default: "1"
+        default: "0"
       filters:
         description: "Comma-separated test class filters (single job only)."
         required: false
@@ -32,7 +38,7 @@ env:
   PRIVATE_REPO: fadyfadyfady/Kitchen
 
 jobs:
-  app-single:
+  build-and-test:
     if: inputs.shards != '1'
     runs-on: ubuntu-latest
     timeout-minutes: 240
@@ -51,14 +57,19 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties') }}
+            app/build
+            core/build
+            feature/build
+          key: zad-build-${{ hashFiles('**/*.kt', '**/*.kts', 'gradle/**') }}
+          restore-keys: |
+            zad-build-
       - uses: gradle/actions/setup-gradle@v4
       - name: Write the summariser
         run: |
           cat > /tmp/summarise.py <<'PY'
           import glob, xml.etree.ElementTree as ET
           rows = []
-          for f in sorted(glob.glob("app/build/test-results/**/*.xml", recursive=True)):
+          for f in sorted(glob.glob("**/build/test-results/**/*.xml", recursive=True)):
               try:
                   r = ET.parse(f).getroot()
               except Exception:
@@ -76,23 +87,39 @@ jobs:
                   out.write(name + "\ttests=" + str(t) + "\tfailed=" + str(b) + "\tskipped=" + str(s) + "\n")
               out.write("TOTAL\ttests=" + str(total) + "\tfailed=" + str(bad) + "\n")
           PY
-      - name: Run the app tests
+      - name: Build once, then run the app tests
         env:
           FILTERS: ${{ inputs.filters }}
         run: |
+          START=$(date +%s)
           set +e
-          if [ -n "$FILTERS" ]; then
-            ARGS=""
-            for f in $(echo "$FILTERS" | tr ',' ' '); do ARGS="$ARGS --tests $f"; done
-            java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain :app:testDebugUnitTest --no-daemon $ARGS > /tmp/gradle.log 2>&1
-          else
-            java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain :app:testDebugUnitTest --no-daemon > /tmp/gradle.log 2>&1
+          java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain \
+            :app:assembleDebugUnitTest --no-daemon --build-cache -Dorg.gradle.workers.max=2 > /tmp/build.log 2>&1
+          brc=$?
+          MID=$(date +%s)
+          echo "build: $((MID-START))s exit=$brc"
+          if [ $brc -ne 0 ]; then
+            echo "BUILD FAILED — last lines:"
+            grep -E "^e: |error:|FAILURE:|What went wrong|Caused by" /tmp/build.log | head -40
+            echo "build FAIL exit=$brc" >> summary.txt
+            python3 /tmp/summarise.py
+            exit 0
           fi
-          rc=$?
+          ARGS=""
+          if [ -n "$FILTERS" ]; then
+            for f in $(echo "$FILTERS" | tr ',' ' '); do ARGS="$ARGS --tests $f"; done
+          fi
+          java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain \
+            :app:testDebugUnitTest --no-daemon --build-cache -Dorg.gradle.workers.max=2 $ARGS > /tmp/test.log 2>&1
+          trc=$?
+          END=$(date +%s)
+          echo "tests: $((END-MID))s exit=$trc"
+          if [ $trc -ne 0 ]; then
+            echo "FAILED CLASSES — first assertion lines:"
+            grep -E "^[a-zA-Z0-9_.]+ > .* FAILED|expected:|but was:|java.lang.AssertionError" /tmp/test.log | head -60
+          fi
           set -e
           python3 /tmp/summarise.py
-          echo "gradle exit: $rc"
-          exit 0
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -101,10 +128,42 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-  app-shards:
+  build:
     if: inputs.shards == '1'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.PRIVATE_REPO }}
+          ssh-key: ${{ secrets.ZAD_DEPLOY_KEY }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build once so the shards do not each compile the module
+        run: |
+          START=$(date +%s)
+          java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain \
+            :app:assembleDebugUnitTest --no-daemon --build-cache -Dorg.gradle.workers.max=2
+          echo "warm build: $(( $(date +%s) - START ))s"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            app/build
+            core/build
+            feature/build
+          key: zad-build-${{ hashFiles('**/*.kt', '**/*.kts', 'gradle/**') }}
+
+  app-shards:
+    needs: build
+    if: inputs.shards == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -144,52 +203,32 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties') }}
+            app/build
+            core/build
+            feature/build
+          key: zad-build-${{ hashFiles('**/*.kt', '**/*.kts', 'gradle/**') }}
+          restore-keys: |
+            zad-build-
       - uses: gradle/actions/setup-gradle@v4
-      - name: Write the summariser
-        run: |
-          cat > /tmp/summarise.py <<'PY'
-          import glob, xml.etree.ElementTree as ET
-          rows = []
-          for f in sorted(glob.glob("app/build/test-results/**/*.xml", recursive=True)):
-              try:
-                  r = ET.parse(f).getroot()
-              except Exception:
-                  continue
-              rows.append((r.get("name", "?"), int(r.get("tests", 0)),
-                           int(r.get("failures", 0)) + int(r.get("errors", 0)),
-                           int(r.get("skipped", 0))))
-          total = sum(r[1] for r in rows)
-          bad = sum(r[2] for r in rows)
-          for name, t, b, s in rows:
-              print(("FAIL " if b else "ok   ") + name + " tests=" + str(t) + " failed=" + str(b) + " skipped=" + str(s))
-          print("TOTAL classes=" + str(len(rows)) + " tests=" + str(total) + " failed=" + str(bad))
-          with open("summary.txt", "a", encoding="utf-8") as out:
-              for name, t, b, s in rows:
-                  out.write(name + "\ttests=" + str(t) + "\tfailed=" + str(b) + "\tskipped=" + str(s) + "\n")
-              out.write("TOTAL\ttests=" + str(total) + "\tfailed=" + str(bad) + "\n")
-          PY
       - name: Run this shard, one class at a time
         env:
           CLASSES: ${{ matrix.classes }}
         run: |
           START=$SECONDS
-          BUDGET=$((65*60))
+          BUDGET=$((60*60))
           for c in $(echo "$CLASSES" | tr "," " "); do
             if [ $((SECONDS-START)) -gt $BUDGET ]; then
               echo "BUDGET_REACHED before $c"
               echo "$c BUDGET_REACHED" >> summary.txt
               continue
             fi
-            echo "::group::$c"
             set +e
-            timeout 20m java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain :app:testDebugUnitTest --no-daemon --tests "$c" > /tmp/class.log 2>&1
+            timeout 20m java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain \
+              :app:testDebugUnitTest --no-daemon --build-cache -Dorg.gradle.workers.max=2 --tests "$c" > /tmp/class.log 2>&1
             rc=$?
             set -e
             if [ $rc -eq 0 ]; then echo "ok   $c"; else echo "FAIL $c (exit $rc)"; echo "$c FAIL exit=$rc" >> summary.txt; fi
-            echo "::endgroup::"
           done
-          python3 /tmp/summarise.py
       - if: always()
         uses: actions/upload-artifact@v4
         with:
