@@ -59,8 +59,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: p1
-            cls: 'com.shahd.kitchen.PickerEndOfListTest'
+          - name: q1
+            cls: 'com.shahd.kitchen.RamadanCountCheckTest'
+          - name: q2
+            cls: 'com.shahd.kitchen.ColdStartCaptureTest'
     steps:
       - uses: actions/checkout@v4
         with:
