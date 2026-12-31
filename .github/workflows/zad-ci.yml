@@ -59,12 +59,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: h1
-            cls: 'com.shahd.kitchen.MansafDajajRenderTest'
-          - name: h2
-            cls: 'com.shahd.kitchen.Pilot60GoRenderTest'
-          - name: h3
-            cls: 'com.shahd.kitchen.WrittenDishesRenderTest'
+          - name: p1
+            cls: 'com.shahd.kitchen.PickerEndOfListTest'
     steps:
       - uses: actions/checkout@v4
         with:
