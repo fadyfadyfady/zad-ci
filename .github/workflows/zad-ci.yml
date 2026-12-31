@@ -38,6 +38,10 @@ on:
         description: "Branch or commit in the private repository to build from (APK job only)."
         required: false
         default: "main"
+      diagnose:
+        description: "1 = run only the diagnostic job: Gradle sanity, then one test class."
+        required: false
+        default: "0"
 
 permissions:
   contents: read
@@ -47,7 +51,7 @@ env:
 
 jobs:
   build-and-test:
-    if: inputs.shards != '1'
+    if: inputs.diagnose != '1' && inputs.shards != '1'
     runs-on: ubuntu-latest
     timeout-minutes: 240
     steps:
@@ -146,7 +150,7 @@ jobs:
           retention-days: 7
 
   build:
-    if: inputs.shards == '1'
+    if: inputs.diagnose != '1' && inputs.shards == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -178,7 +182,7 @@ jobs:
 
   app-shards:
     needs: build
-    if: inputs.shards == '1'
+    if: inputs.diagnose != '1' && inputs.shards == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -254,13 +258,60 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  # Diagnostic dispatch (2026-12-31): the full suite sat for 30 minutes with no
+  # class finished and no log, so the next question is whether Gradle itself
+  # works on this runner or the suite is simply too big. Step 1 answers the
+  # first in minutes; step 2 runs a single test class with a 20-minute cap.
+  # Every step prints its own tail, because GitHub only publishes a step's log
+  # once the step ends.
+  diagnose:
+    if: inputs.diagnose == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.PRIVATE_REPO }}
+          ssh-key: ${{ secrets.ZAD_DEPLOY_KEY }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Gradle and dependencies are alive
+        timeout-minutes: 5
+        run: |
+          START=$(date +%s)
+          set +e
+          sh ./gradlew --version > /tmp/diag1.log 2>&1
+          rc1=$?
+          sh ./gradlew :app:dependencies --configuration debugUnitTestRuntimeClasspath --console=plain >> /tmp/diag1.log 2>&1
+          rc2=$?
+          echo "gradle --version exit=$rc1  dependencies exit=$rc2  elapsed=$(($(date +%s)-START))s"
+          echo "--- last 50 lines ---"
+          tail -50 /tmp/diag1.log
+          exit $(( rc1 != 0 ? rc1 : rc2 ))
+      - name: One test class, twenty minutes
+        timeout-minutes: 20
+        run: |
+          START=$(date +%s)
+          set +e
+          sh ./gradlew :app:testDebugUnitTest --tests 'com.shahd.kitchen.Batch2RenderTest'             --console=plain --stacktrace --no-daemon > /tmp/diag2.log 2>&1
+          rc=$?
+          echo "one-class test exit=$rc elapsed=$(($(date +%s)-START))s"
+          echo "--- last 50 lines ---"
+          tail -50 /tmp/diag2.log
+          ls -l app/build/test-results/testDebugUnitTest/ 2>/dev/null | head -20
+          exit $rc
+
   # Debug APK on the runner (decision 2026-12-31: the APK is built here, not on
   # the 1-core box and not on any agent machine — those cannot hold a 15-minute
   # build). Dispatch only, and only when apk=1, so it never competes with the
   # test job. The artifact carries the date and the private repository's commit
   # so an APK can always be traced to the tree it came from.
   build-apk:
-    if: inputs.apk == '1'
+    if: inputs.diagnose != '1' && inputs.apk == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
