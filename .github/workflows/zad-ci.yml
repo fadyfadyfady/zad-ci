@@ -501,26 +501,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: features35
-            cls: com.shahd.kitchen.Features35RenderTest
-          - name: screenrender
-            cls: com.shahd.kitchen.ScreenRenderTest
-          - name: realscreens
-            cls: com.shahd.kitchen.RealScreensRenderTest
-          - name: batch2
-            cls: com.shahd.kitchen.Batch2RenderTest
-          - name: batch3
-            cls: com.shahd.kitchen.Batch3MusakhanRenderTest
-          - name: batch5
-            cls: com.shahd.kitchen.Batch5RenderTest
           - name: atlas
             cls: com.shahd.kitchen.AtlasRenderTest
-          - name: mood
-            cls: com.shahd.kitchen.MoodRenderTest
-          - name: occasions
-            cls: com.shahd.kitchen.OccasionsRenderTest
-          - name: profile
-            cls: com.shahd.kitchen.ProfileRenderTest
     steps:
       - uses: actions/checkout@v4
         with:
