@@ -37,6 +37,10 @@ on:
         description: "1 = re-run only the classes that failed, one per job, one fork each."
         required: false
         default: "0"
+      screens:
+        description: "1 = render the screenshots only: docs/design-renders/*.png."
+        required: false
+        default: "0"
 
 permissions:
   contents: read
@@ -535,6 +539,45 @@ jobs:
           path: app/build/test-results/testDebugUnitTest/*.xml
           if-no-files-found: warn
           retention-days: 7
+
+  # Screenshots: the render tests draw the real screens and write PNGs into
+  # docs/design-renders. A failing assertion does not stop the shots that came
+  # before it, so the job runs them with || true and uploads whatever it has.
+  screens:
+    if: inputs.screens == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.PRIVATE_REPO }}
+          ssh-key: ${{ secrets.ZAD_DEPLOY_KEY }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Render the screens
+        run: |
+          mkdir -p docs/design-renders
+          set +e
+          for C in Features35RenderTest ScreenRenderTest RealScreensRenderTest \
+                   Batch2RenderTest Batch3MusakhanRenderTest Batch5RenderTest \
+                   AtlasRenderTest MoodRenderTest OccasionsRenderTest ProfileRenderTest; do
+            echo "=== $C"
+            ./gradlew :app:testDebugUnitTest --tests "com.shahd.kitchen.$C" \
+              --console=plain -PtestForks=1 || echo "$C failed, shots before the failure are kept"
+          done
+          echo "--- renders ---"
+          ls -l docs/design-renders | tail -20
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zad-screens-${{ github.run_id }}
+          path: docs/design-renders/*.png
+          if-no-files-found: warn
+          retention-days: 14
 
   # Diagnostic dispatch: is Gradle alive, and what does one class cost?
   diagnose:
