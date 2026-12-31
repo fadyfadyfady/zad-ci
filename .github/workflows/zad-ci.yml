@@ -284,10 +284,9 @@ jobs:
         run: |
           START=$(date +%s)
           set +e
-          GW="java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain"
-          $GW --version
+          ./gradlew --version
           rc1=$?
-          $GW :app:dependencies --configuration debugUnitTestRuntimeClasspath --console=plain
+          ./gradlew :app:dependencies --configuration debugUnitTestRuntimeClasspath --console=plain
           rc2=$?
           echo "gradle --version exit=$rc1  dependencies exit=$rc2  elapsed=$(($(date +%s)-START))s"
           exit $(( rc1 != 0 ? rc1 : rc2 ))
@@ -296,8 +295,7 @@ jobs:
         run: |
           START=$(date +%s)
           set +e
-          java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain \
-            :app:testDebugUnitTest --tests 'com.shahd.kitchen.Batch2RenderTest' \
+          ./gradlew :app:testDebugUnitTest --tests 'com.shahd.kitchen.Batch2RenderTest' \
             --console=plain --stacktrace
           rc=$?
           echo "one-class test exit=$rc elapsed=$(($(date +%s)-START))s"
