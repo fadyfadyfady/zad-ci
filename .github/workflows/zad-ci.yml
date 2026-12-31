@@ -6,28 +6,19 @@ name: zad-ci
 # The private repository is checked out with a read-only deploy key held as the
 # ZAD_DEPLOY_KEY secret: that key can read the one repository and write nothing.
 # Manual dispatch only — no push trigger, no schedule — so a fork cannot start it.
-# Nothing with content is uploaded or printed: each job ends with a count of
-# passed/failed tests per class, and the raw Gradle output stays on the runner.
 #
-# 2026-12-31 restructure: ten shards each compiled the whole app module from
-# scratch, so ten builds ran in parallel and no test class finished in 22 minutes.
-# Default is now ONE job that builds once and runs the whole :app suite. The shard
-# path stays behind shards=1 and now starts with a build job that warms a cache of
-# ~/.gradle and the build directories, keyed on the source hash.
+# 2026-12-31, measured: one test class takes about seventeen minutes, ten of them
+# the app's own seeding of 1,427 recipes into a fresh Room database. A single job
+# running the whole suite therefore cannot finish. The suite runs as a matrix of
+# small jobs instead, three classes each, four classes at a time inside a job
+# (maxParallelForks = 4, forkEvery stays 1). Nothing with content is uploaded:
+# each job ends with a count of passed/failed tests per class.
 
 on:
   workflow_dispatch:
     inputs:
-      only:
-        description: "Parity with the private workflow; this repo runs the app module only."
-        required: false
-        default: "app"
-      shards:
-        description: "1 = build once, then ten parallel shards. Anything else = one full run."
-        required: false
-        default: "0"
       filters:
-        description: "Comma-separated test class filters (single job only)."
+        description: "Comma-separated test class filters; empty = the whole matrix."
         required: false
         default: ""
       apk:
@@ -50,10 +41,122 @@ env:
   PRIVATE_REPO: fadyfadyfady/Kitchen
 
 jobs:
-  build-and-test:
-    if: inputs.diagnose != '1' && inputs.shards != '1'
+  # One job per three test classes. fail-fast stays false so one broken class
+  # never hides the other 157.
+  tests:
+    if: inputs.diagnose != '1' && inputs.apk != '1'
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: g01
+            classes: 'com.shahd.kitchen.AcademyRenderTest,com.shahd.kitchen.AllSectionsCountCheckTest,com.shahd.kitchen.ArabClosureAuditTest'
+          - name: g02
+            classes: 'com.shahd.kitchen.ArabCuisineRenderTest,com.shahd.kitchen.ArabDishDetailsRenderTest,com.shahd.kitchen.AssistantIntentsCheckTest'
+          - name: g03
+            classes: 'com.shahd.kitchen.AssistantPoseTest,com.shahd.kitchen.AtlasRenderTest,com.shahd.kitchen.BackNavDiagnosticTest'
+          - name: g04
+            classes: 'com.shahd.kitchen.Batch2RenderTest,com.shahd.kitchen.Batch3MusakhanRenderTest,com.shahd.kitchen.Batch5RenderTest'
+          - name: g05
+            classes: 'com.shahd.kitchen.BatchesSectionsCheckTest,com.shahd.kitchen.BottomNavPressTest,com.shahd.kitchen.BundledImportWiringTest'
+          - name: g06
+            classes: 'com.shahd.kitchen.ButtonPressCheckTest,com.shahd.kitchen.ChallengesRenderTest,com.shahd.kitchen.ClassificationMeasureTest'
+          - name: g07
+            classes: 'com.shahd.kitchen.ColdStartCaptureTest,com.shahd.kitchen.ContainsWordClassificationTest,com.shahd.kitchen.ContentDisplayEnumerationTest'
+          - name: g08
+            classes: 'com.shahd.kitchen.ContentSectionsCountCheckTest,com.shahd.kitchen.CookingDirectRenderTest,com.shahd.kitchen.CookingVoiceGatingTest'
+          - name: g09
+            classes: 'com.shahd.kitchen.CountryCategoryCheckTest,com.shahd.kitchen.DailySuggestionTest,com.shahd.kitchen.DeepTimingRenderTest'
+          - name: g10
+            classes: 'com.shahd.kitchen.DetailsDirectRenderTest,com.shahd.kitchen.DiagnosticsPrintTest,com.shahd.kitchen.DialogProbeTest'
+          - name: g11
+            classes: 'com.shahd.kitchen.DirectDrawCaptureActivityTest,com.shahd.kitchen.DirectDrawCaptureComposeTest,com.shahd.kitchen.FamilyBookRenderTest'
+          - name: g12
+            classes: 'com.shahd.kitchen.FeatureScreensCaptureTest,com.shahd.kitchen.Features35RenderTest,com.shahd.kitchen.FilterCountsCheckTest'
+          - name: g13
+            classes: 'com.shahd.kitchen.FiltersBatchCheckTest,com.shahd.kitchen.FourTasksMeasureTest,com.shahd.kitchen.FreezeFilterRenderTest'
+          - name: g14
+            classes: 'com.shahd.kitchen.GlobalSearchRenderTest,com.shahd.kitchen.GrandmothersCheckTest,com.shahd.kitchen.GrandmothersCountCheckTest'
+          - name: g15
+            classes: 'com.shahd.kitchen.HomeQuickRowPressTest,com.shahd.kitchen.HomeSectionsCaptureTest,com.shahd.kitchen.IngredientAuditAllRenderTest'
+          - name: g16
+            classes: 'com.shahd.kitchen.IngredientAuditRenderTest,com.shahd.kitchen.IngredientHubTest,com.shahd.kitchen.IngredientPhotoAccuracyTest'
+          - name: g17
+            classes: 'com.shahd.kitchen.IngredientPhotoMeasureTest,com.shahd.kitchen.IngredientPhrasingSweepTest,com.shahd.kitchen.Integration10DisplayRenderTest'
+          - name: g18
+            classes: 'com.shahd.kitchen.Integration11DisplayRenderTest,com.shahd.kitchen.Integration12DisplayRenderTest,com.shahd.kitchen.Integration13DisplayRenderTest'
+          - name: g19
+            classes: 'com.shahd.kitchen.Integration14DisplayRenderTest,com.shahd.kitchen.Integration15DisplayRenderTest,com.shahd.kitchen.Integration16DisplayRenderTest'
+          - name: g20
+            classes: 'com.shahd.kitchen.Integration17DisplayRenderTest,com.shahd.kitchen.Integration18DisplayRenderTest,com.shahd.kitchen.Integration19DisplayRenderTest'
+          - name: g21
+            classes: 'com.shahd.kitchen.Integration20DisplayRenderTest,com.shahd.kitchen.Integration21DisplayRenderTest,com.shahd.kitchen.Integration22DisplayRenderTest'
+          - name: g22
+            classes: 'com.shahd.kitchen.Integration23DisplayRenderTest,com.shahd.kitchen.Integration24DisplayRenderTest,com.shahd.kitchen.Integration25DisplayRenderTest'
+          - name: g23
+            classes: 'com.shahd.kitchen.Integration26DisplayRenderTest,com.shahd.kitchen.Integration27DisplayRenderTest,com.shahd.kitchen.Integration28DisplayRenderTest'
+          - name: g24
+            classes: 'com.shahd.kitchen.Integration29DisplayRenderTest,com.shahd.kitchen.Integration30DisplayRenderTest,com.shahd.kitchen.Integration31DisplayRenderTest'
+          - name: g25
+            classes: 'com.shahd.kitchen.Integration32DisplayRenderTest,com.shahd.kitchen.Integration33DisplayRenderTest,com.shahd.kitchen.Integration34DisplayRenderTest'
+          - name: g26
+            classes: 'com.shahd.kitchen.Integration35DisplayRenderTest,com.shahd.kitchen.Integration36DisplayRenderTest,com.shahd.kitchen.Integration37DisplayRenderTest'
+          - name: g27
+            classes: 'com.shahd.kitchen.Integration38DisplayRenderTest,com.shahd.kitchen.Integration39DisplayRenderTest,com.shahd.kitchen.Integration40DisplayRenderTest'
+          - name: g28
+            classes: 'com.shahd.kitchen.Integration41DisplayRenderTest,com.shahd.kitchen.Integration42DisplayRenderTest,com.shahd.kitchen.Integration43DisplayRenderTest'
+          - name: g29
+            classes: 'com.shahd.kitchen.Integration44DisplayRenderTest,com.shahd.kitchen.Integration45DisplayRenderTest,com.shahd.kitchen.Integration46DisplayRenderTest'
+          - name: g30
+            classes: 'com.shahd.kitchen.Integration47DisplayRenderTest,com.shahd.kitchen.Integration48DisplayRenderTest,com.shahd.kitchen.Integration49DisplayRenderTest'
+          - name: g31
+            classes: 'com.shahd.kitchen.Integration50DisplayRenderTest,com.shahd.kitchen.Integration51DisplayRenderTest,com.shahd.kitchen.Integration52DisplayRenderTest'
+          - name: g32
+            classes: 'com.shahd.kitchen.Integration53DisplayRenderTest,com.shahd.kitchen.Integration54DisplayRenderTest,com.shahd.kitchen.Integration55DisplayRenderTest'
+          - name: g33
+            classes: 'com.shahd.kitchen.Integration56DisplayRenderTest,com.shahd.kitchen.Integration57DisplayRenderTest,com.shahd.kitchen.Integration58DisplayRenderTest'
+          - name: g34
+            classes: 'com.shahd.kitchen.Integration59DisplayRenderTest,com.shahd.kitchen.Integration60DisplayRenderTest,com.shahd.kitchen.Integration61DisplayRenderTest'
+          - name: g35
+            classes: 'com.shahd.kitchen.Integration6DisplayRenderTest,com.shahd.kitchen.Integration7DisplayRenderTest,com.shahd.kitchen.Integration8DisplayRenderTest'
+          - name: g36
+            classes: 'com.shahd.kitchen.Integration9DisplayRenderTest,com.shahd.kitchen.JordanCategoriesRenderTest,com.shahd.kitchen.JourneyRenderTest'
+          - name: g37
+            classes: 'com.shahd.kitchen.KitchenMapCountCheckTest,com.shahd.kitchen.KitchenMapRenderTest,com.shahd.kitchen.LargeTextLayoutTest'
+          - name: g38
+            classes: 'com.shahd.kitchen.MansafDajajRenderTest,com.shahd.kitchen.MealCategoryRenderTest,com.shahd.kitchen.MinimalCaptureReproActivityTest'
+          - name: g39
+            classes: 'com.shahd.kitchen.MinimalCaptureReproComposeRuleTest,com.shahd.kitchen.MoodRenderTest,com.shahd.kitchen.MotionSystemTest'
+          - name: g40
+            classes: 'com.shahd.kitchen.MyBookRenderTest,com.shahd.kitchen.NotificationDeviceStateTest,com.shahd.kitchen.NotificationsRenderTest'
+          - name: g41
+            classes: 'com.shahd.kitchen.OccasionEvidenceTest,com.shahd.kitchen.OccasionsRenderTest,com.shahd.kitchen.OwnerDecisionsRenderTest'
+          - name: g42
+            classes: 'com.shahd.kitchen.OwnerQueryCheckTest,com.shahd.kitchen.PersonalityRenderTest,com.shahd.kitchen.Phase2RenderTest'
+          - name: g43
+            classes: 'com.shahd.kitchen.Phase2ServingsRenderTest,com.shahd.kitchen.Phase4RenderTest,com.shahd.kitchen.PhotoVerificationCheckTest'
+          - name: g44
+            classes: 'com.shahd.kitchen.PickerEndOfListTest,com.shahd.kitchen.PickerEolIdleProbeTest,com.shahd.kitchen.PickerVerificationTest'
+          - name: g45
+            classes: 'com.shahd.kitchen.Pilot60FullRenderTest,com.shahd.kitchen.Pilot60GoRenderTest,com.shahd.kitchen.PlanSuggestionsRenderTest'
+          - name: g46
+            classes: 'com.shahd.kitchen.PlannerPickRegressionTest,com.shahd.kitchen.PrepFreezeThreeWaysCheckTest,com.shahd.kitchen.ProfileRenderTest'
+          - name: g47
+            classes: 'com.shahd.kitchen.QaScenarioPackTest,com.shahd.kitchen.RamadanCountCheckTest,com.shahd.kitchen.RealScreensRenderTest'
+          - name: g48
+            classes: 'com.shahd.kitchen.RecipeDetailsDocStatusRenderTest,com.shahd.kitchen.RecipeDetailsShareRenderTest,com.shahd.kitchen.RecipeOpenCaptureTest'
+          - name: g49
+            classes: 'com.shahd.kitchen.RecipesSearchCursorTest,com.shahd.kitchen.ScheduleAlarmPolicyTest,com.shahd.kitchen.ScheduleAlertTextTest'
+          - name: g50
+            classes: 'com.shahd.kitchen.ScheduleNotificationLeadTimeTest,com.shahd.kitchen.SchedulerRenderTest,com.shahd.kitchen.SchedulerTimelineRenderTest'
+          - name: g51
+            classes: 'com.shahd.kitchen.ScreenRenderTest,com.shahd.kitchen.SeasonalCountCheckTest,com.shahd.kitchen.ServingsScalerPressTest'
+          - name: g52
+            classes: 'com.shahd.kitchen.StreetAltNamesCheckTest,com.shahd.kitchen.StreetSectionTest,com.shahd.kitchen.WidenedDisplayRenderTest'
+          - name: g53
+            classes: 'com.shahd.kitchen.WrittenDishesRenderTest,com.shahd.kitchen.notifications.ScheduleBootReceiverTest'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -69,16 +172,22 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-            app/build
-            core/build
-            feature/build
-          key: zad-build-${{ hashFiles('**/*.kt', '**/*.kts', 'gradle/**') }}
+          key: zad-gradle-${{ hashFiles('**/*.kt', '**/*.kts', 'gradle/**') }}
           restore-keys: |
-            zad-build-
+            zad-gradle-
       - uses: gradle/actions/setup-gradle@v4
-      - name: Write the summariser
+      - name: Run this group
+        env:
+          CLASSES: ${{ matrix.classes }}
         run: |
-          cat > /tmp/summarise.py <<'PY'
+          ARGS=""
+          for c in $(echo "$CLASSES" | tr "," " "); do ARGS="$ARGS --tests $c"; done
+          START=$(date +%s)
+          set +e
+          ./gradlew :app:testDebugUnitTest $ARGS --console=plain --stacktrace
+          rc=$?
+          echo "group ${{ matrix.name }} exit=$rc elapsed=$(($(date +%s)-START))s"
+          python3 - <<'PY'
           import glob, xml.etree.ElementTree as ET
           rows = []
           for f in sorted(glob.glob("**/build/test-results/**/*.xml", recursive=True)):
@@ -94,176 +203,10 @@ jobs:
           for name, t, b, s in rows:
               print(("FAIL " if b else "ok   ") + name + " tests=" + str(t) + " failed=" + str(b) + " skipped=" + str(s))
           print("TOTAL classes=" + str(len(rows)) + " tests=" + str(total) + " failed=" + str(bad))
-          with open("summary.txt", "a", encoding="utf-8") as out:
-              for name, t, b, s in rows:
-                  out.write(name + "\ttests=" + str(t) + "\tfailed=" + str(b) + "\tskipped=" + str(s) + "\n")
-              out.write("TOTAL\ttests=" + str(total) + "\tfailed=" + str(bad) + "\n")
           PY
-      - name: Build the app unit-test variant
-        timeout-minutes: 45
-        run: |
-          START=$(date +%s)
-          set +e
-          java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain \
-            :app:assembleDebugUnitTest --console=plain --build-cache \
-            -Dorg.gradle.workers.max=4 > /tmp/build.log 2>&1
-          rc=$?
-          echo "build: $(($(date +%s)-START))s exit=$rc"
-          echo "--- build tail ---"
-          tail -30 /tmp/build.log
-          if [ $rc -ne 0 ]; then
-            echo "BUILD FAILED — errors:"
-            grep -E "^e: |error:|FAILURE:|What went wrong|Caused by" /tmp/build.log | head -60
-            echo "build FAIL exit=$rc" >> summary.txt
-            python3 /tmp/summarise.py || true
-            exit $rc
-          fi
-      - name: Run the app unit tests
-        timeout-minutes: 30
-        env:
-          FILTERS: ${{ inputs.filters }}
-        run: |
-          ARGS=""
-          if [ -n "$FILTERS" ]; then
-            for f in $(echo "$FILTERS" | tr ',' ' '); do ARGS="$ARGS --tests $f"; done
-          fi
-          START=$(date +%s)
-          set +e
-          java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain \
-            :app:testDebugUnitTest --console=plain --build-cache \
-            -Dorg.gradle.workers.max=4 $ARGS > /tmp/test.log 2>&1
-          rc=$?
-          echo "tests: $(($(date +%s)-START))s exit=$rc"
-          if [ $rc -ne 0 ]; then
-            echo "FAILED CLASSES — first assertion lines:"
-            grep -E "^[a-zA-Z0-9_.]+ > .* FAILED|expected:|but was:|java.lang.AssertionError" /tmp/test.log | head -60
-          fi
-          set -e
-          python3 /tmp/summarise.py
           exit $rc
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-summary
-          path: summary.txt
-          if-no-files-found: warn
-          retention-days: 7
 
-  build:
-    if: inputs.diagnose != '1' && inputs.shards == '1'
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          repository: ${{ env.PRIVATE_REPO }}
-          ssh-key: ${{ secrets.ZAD_DEPLOY_KEY }}
-          persist-credentials: false
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Build once so the shards do not each compile the module
-        run: |
-          START=$(date +%s)
-          java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain \
-            :app:assembleDebugUnitTest --build-cache -Dorg.gradle.workers.max=4
-          echo "warm build: $(( $(date +%s) - START ))s"
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-            app/build
-            core/build
-            feature/build
-          key: zad-build-${{ hashFiles('**/*.kt', '**/*.kts', 'gradle/**') }}
-
-  app-shards:
-    needs: build
-    if: inputs.diagnose != '1' && inputs.shards == '1'
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: g01
-            classes: 'com.shahd.kitchen.Pilot60FullRenderTest'
-          - name: g02
-            classes: 'com.shahd.kitchen.Integration38DisplayRenderTest,com.shahd.kitchen.Integration17DisplayRenderTest,com.shahd.kitchen.Integration25DisplayRenderTest,com.shahd.kitchen.Integration55DisplayRenderTest,com.shahd.kitchen.Integration32DisplayRenderTest,com.shahd.kitchen.Integration20DisplayRenderTest,com.shahd.kitchen.NotificationsRenderTest,com.shahd.kitchen.RamadanCountCheckTest,com.shahd.kitchen.ScheduleNotificationLeadTimeTest,com.shahd.kitchen.RecipeDetailsDocStatusRenderTest,com.shahd.kitchen.notifications.ScheduleBootReceiverTest,com.shahd.kitchen.FreezeFilterRenderTest,com.shahd.kitchen.Phase2ServingsRenderTest,com.shahd.kitchen.ArabClosureAuditTest,com.shahd.kitchen.BatchesSectionsCheckTest,com.shahd.kitchen.DirectDrawCaptureComposeTest,com.shahd.kitchen.OccasionEvidenceTest'
-          - name: g03
-            classes: 'com.shahd.kitchen.Integration60DisplayRenderTest,com.shahd.kitchen.AllSectionsCountCheckTest,com.shahd.kitchen.Integration35DisplayRenderTest,com.shahd.kitchen.Integration26DisplayRenderTest,com.shahd.kitchen.Integration6DisplayRenderTest,com.shahd.kitchen.Integration13DisplayRenderTest,com.shahd.kitchen.Integration34DisplayRenderTest,com.shahd.kitchen.WrittenDishesRenderTest,com.shahd.kitchen.QaScenarioPackTest,com.shahd.kitchen.MoodRenderTest,com.shahd.kitchen.MotionSystemTest,com.shahd.kitchen.ContainsWordClassificationTest,com.shahd.kitchen.MyBookRenderTest,com.shahd.kitchen.DailySuggestionTest,com.shahd.kitchen.BottomNavPressTest,com.shahd.kitchen.FiltersBatchCheckTest,com.shahd.kitchen.OwnerQueryCheckTest'
-          - name: g04
-            classes: 'com.shahd.kitchen.Integration61DisplayRenderTest,com.shahd.kitchen.Integration16DisplayRenderTest,com.shahd.kitchen.Integration37DisplayRenderTest,com.shahd.kitchen.Integration27DisplayRenderTest,com.shahd.kitchen.ArabDishDetailsRenderTest,com.shahd.kitchen.Integration12DisplayRenderTest,com.shahd.kitchen.Integration33DisplayRenderTest,com.shahd.kitchen.DialogProbeTest,com.shahd.kitchen.KitchenMapCountCheckTest,com.shahd.kitchen.PhotoVerificationCheckTest,com.shahd.kitchen.PersonalityRenderTest,com.shahd.kitchen.NotificationDeviceStateTest,com.shahd.kitchen.CookingDirectRenderTest,com.shahd.kitchen.OccasionsRenderTest,com.shahd.kitchen.FilterCountsCheckTest,com.shahd.kitchen.BundledImportWiringTest,com.shahd.kitchen.GrandmothersCheckTest,com.shahd.kitchen.PickerEndOfListTest'
-          - name: g05
-            classes: 'com.shahd.kitchen.Integration57DisplayRenderTest,com.shahd.kitchen.Integration50DisplayRenderTest,com.shahd.kitchen.Pilot60GoRenderTest,com.shahd.kitchen.Integration54DisplayRenderTest,com.shahd.kitchen.Integration31DisplayRenderTest,com.shahd.kitchen.SchedulerTimelineRenderTest,com.shahd.kitchen.DeepTimingRenderTest,com.shahd.kitchen.ScreenRenderTest,com.shahd.kitchen.Batch5RenderTest,com.shahd.kitchen.ProfileRenderTest,com.shahd.kitchen.ScheduleAlertTextTest,com.shahd.kitchen.FamilyBookRenderTest,com.shahd.kitchen.OwnerDecisionsRenderTest,com.shahd.kitchen.PickerVerificationTest,com.shahd.kitchen.ColdStartCaptureTest,com.shahd.kitchen.HomeQuickRowPressTest,com.shahd.kitchen.PickerEolIdleProbeTest'
-          - name: g06
-            classes: 'com.shahd.kitchen.Integration58DisplayRenderTest,com.shahd.kitchen.Integration8DisplayRenderTest,com.shahd.kitchen.Integration10DisplayRenderTest,com.shahd.kitchen.Integration28DisplayRenderTest,com.shahd.kitchen.Integration14DisplayRenderTest,com.shahd.kitchen.Integration15DisplayRenderTest,com.shahd.kitchen.Integration39DisplayRenderTest,com.shahd.kitchen.ClassificationMeasureTest,com.shahd.kitchen.SeasonalCountCheckTest,com.shahd.kitchen.JourneyRenderTest,com.shahd.kitchen.LargeTextLayoutTest,com.shahd.kitchen.Batch2RenderTest,com.shahd.kitchen.MansafDajajRenderTest,com.shahd.kitchen.RecipeDetailsShareRenderTest,com.shahd.kitchen.ContentDisplayEnumerationTest,com.shahd.kitchen.HomeSectionsCaptureTest,com.shahd.kitchen.PrepFreezeThreeWaysCheckTest'
-          - name: g07
-            classes: 'com.shahd.kitchen.Integration59DisplayRenderTest,com.shahd.kitchen.Integration7DisplayRenderTest,com.shahd.kitchen.Integration44DisplayRenderTest,com.shahd.kitchen.Integration29DisplayRenderTest,com.shahd.kitchen.Integration22DisplayRenderTest,com.shahd.kitchen.Integration18DisplayRenderTest,com.shahd.kitchen.Integration41DisplayRenderTest,com.shahd.kitchen.ContentSectionsCountCheckTest,com.shahd.kitchen.ArabCuisineRenderTest,com.shahd.kitchen.ChallengesRenderTest,com.shahd.kitchen.SchedulerRenderTest,com.shahd.kitchen.Features35RenderTest,com.shahd.kitchen.Phase2RenderTest,com.shahd.kitchen.ScheduleAlarmPolicyTest,com.shahd.kitchen.CookingVoiceGatingTest,com.shahd.kitchen.IngredientHubTest,com.shahd.kitchen.RecipeOpenCaptureTest'
-          - name: g08
-            classes: 'com.shahd.kitchen.Integration40DisplayRenderTest,com.shahd.kitchen.Integration49DisplayRenderTest,com.shahd.kitchen.Integration11DisplayRenderTest,com.shahd.kitchen.Integration36DisplayRenderTest,com.shahd.kitchen.Integration23DisplayRenderTest,com.shahd.kitchen.Integration19DisplayRenderTest,com.shahd.kitchen.Integration42DisplayRenderTest,com.shahd.kitchen.FourTasksMeasureTest,com.shahd.kitchen.GlobalSearchRenderTest,com.shahd.kitchen.DetailsDirectRenderTest,com.shahd.kitchen.AssistantPoseTest,com.shahd.kitchen.Batch3MusakhanRenderTest,com.shahd.kitchen.MealCategoryRenderTest,com.shahd.kitchen.ServingsScalerPressTest,com.shahd.kitchen.CountryCategoryCheckTest,com.shahd.kitchen.IngredientPhrasingSweepTest,com.shahd.kitchen.RecipesSearchCursorTest'
-          - name: g09
-            classes: 'com.shahd.kitchen.Integration9DisplayRenderTest,com.shahd.kitchen.Integration47DisplayRenderTest,com.shahd.kitchen.Integration46DisplayRenderTest,com.shahd.kitchen.Integration45DisplayRenderTest,com.shahd.kitchen.Integration24DisplayRenderTest,com.shahd.kitchen.Integration21DisplayRenderTest,com.shahd.kitchen.Integration43DisplayRenderTest,com.shahd.kitchen.GrandmothersCountCheckTest,com.shahd.kitchen.Phase4RenderTest,com.shahd.kitchen.IngredientAuditAllRenderTest,com.shahd.kitchen.ButtonPressCheckTest,com.shahd.kitchen.AcademyRenderTest,com.shahd.kitchen.JordanCategoriesRenderTest,com.shahd.kitchen.PlanSuggestionsRenderTest,com.shahd.kitchen.AssistantIntentsCheckTest,com.shahd.kitchen.DiagnosticsPrintTest,com.shahd.kitchen.MinimalCaptureReproActivityTest,com.shahd.kitchen.StreetAltNamesCheckTest'
-          - name: g10
-            classes: 'com.shahd.kitchen.WidenedDisplayRenderTest,com.shahd.kitchen.Integration48DisplayRenderTest,com.shahd.kitchen.Integration53DisplayRenderTest,com.shahd.kitchen.Integration52DisplayRenderTest,com.shahd.kitchen.Integration30DisplayRenderTest,com.shahd.kitchen.Integration56DisplayRenderTest,com.shahd.kitchen.Integration51DisplayRenderTest,com.shahd.kitchen.IngredientPhotoMeasureTest,com.shahd.kitchen.PlannerPickRegressionTest,com.shahd.kitchen.IngredientAuditRenderTest,com.shahd.kitchen.IngredientPhotoAccuracyTest,com.shahd.kitchen.AtlasRenderTest,com.shahd.kitchen.KitchenMapRenderTest,com.shahd.kitchen.RealScreensRenderTest,com.shahd.kitchen.BackNavDiagnosticTest,com.shahd.kitchen.DirectDrawCaptureActivityTest,com.shahd.kitchen.contaminated,com.shahd.kitchen.StreetSectionTest'
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          repository: ${{ env.PRIVATE_REPO }}
-          ssh-key: ${{ secrets.ZAD_DEPLOY_KEY }}
-          persist-credentials: false
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-            app/build
-            core/build
-            feature/build
-          key: zad-build-${{ hashFiles('**/*.kt', '**/*.kts', 'gradle/**') }}
-          restore-keys: |
-            zad-build-
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Run this shard, one class at a time
-        env:
-          CLASSES: ${{ matrix.classes }}
-        run: |
-          START=$SECONDS
-          BUDGET=$((60*60))
-          for c in $(echo "$CLASSES" | tr "," " "); do
-            if [ $((SECONDS-START)) -gt $BUDGET ]; then
-              echo "BUDGET_REACHED before $c"
-              echo "$c BUDGET_REACHED" >> summary.txt
-              continue
-            fi
-            set +e
-            timeout 20m java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain \
-              :app:testDebugUnitTest --build-cache -Dorg.gradle.workers.max=4 --tests "$c" > /tmp/class.log 2>&1
-            rc=$?
-            set -e
-            if [ $rc -eq 0 ]; then echo "ok   $c"; else echo "FAIL $c (exit $rc)"; echo "$c FAIL exit=$rc" >> summary.txt; fi
-          done
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: shard-${{ matrix.name }}-summary
-          path: summary.txt
-          if-no-files-found: warn
-          retention-days: 7
-
-  # Diagnostic dispatch (2026-12-31): the full suite sat for 30 minutes with no
-  # class finished and no log, so the next question is whether Gradle itself
-  # works on this runner or the suite is simply too big. Step 1 answers the
-  # first in minutes; step 2 runs a single test class with a 20-minute cap.
-  # Every step prints its own tail, because GitHub only publishes a step's log
-  # once the step ends.
+  # Diagnostic dispatch: is Gradle alive, and what does one class cost?
   diagnose:
     if: inputs.diagnose == '1'
     runs-on: ubuntu-latest
@@ -295,17 +238,14 @@ jobs:
         run: |
           START=$(date +%s)
           set +e
-          ./gradlew :app:testDebugUnitTest --tests 'com.shahd.kitchen.Batch2RenderTest' \
-            --console=plain --stacktrace
+          ./gradlew :app:testDebugUnitTest --tests 'com.shahd.kitchen.Batch2RenderTest' --console=plain --stacktrace
           rc=$?
           echo "one-class test exit=$rc elapsed=$(($(date +%s)-START))s"
           ls -l app/build/test-results/testDebugUnitTest/ 2>/dev/null | head -20
           exit $rc
 
-  # Debug APK on the runner (decision 2026-12-31: the APK is built here, not on
-  # the 1-core box and not on any agent machine — those cannot hold a 15-minute
-  # build). Dispatch only, and only when apk=1, so it never competes with the
-  # test job. The artifact carries the date and the private repository's commit
+  # Debug APK on the runner. Dispatch only, and only when apk=1, so it never
+  # competes with the tests. The artifact carries the private repository's commit
   # so an APK can always be traced to the tree it came from.
   build-apk:
     if: inputs.diagnose != '1' && inputs.apk == '1'
@@ -350,14 +290,10 @@ jobs:
         run: |
           START=$(date +%s)
           set +e
-          java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain \
-            :app:assembleDebug --build-cache -Dorg.gradle.workers.max=4 > /tmp/apk.log 2>&1
+          ./gradlew :app:assembleDebug --build-cache
           rc=$?
           echo "assembleDebug: $(($(date +%s)-START))s exit=$rc"
-          if [ $rc -ne 0 ]; then
-            grep -E "^e: |error:|FAILURE:|What went wrong|Caused by" /tmp/apk.log | head -60
-            exit $rc
-          fi
+          if [ $rc -ne 0 ]; then exit $rc; fi
           ls -l app/build/outputs/apk/debug/
       - name: Checksums and size
         run: |
