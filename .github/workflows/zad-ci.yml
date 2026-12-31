@@ -546,7 +546,31 @@ jobs:
   screens:
     if: inputs.screens == '1'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: features35
+            cls: com.shahd.kitchen.Features35RenderTest
+          - name: screenrender
+            cls: com.shahd.kitchen.ScreenRenderTest
+          - name: realscreens
+            cls: com.shahd.kitchen.RealScreensRenderTest
+          - name: batch2
+            cls: com.shahd.kitchen.Batch2RenderTest
+          - name: batch3
+            cls: com.shahd.kitchen.Batch3MusakhanRenderTest
+          - name: batch5
+            cls: com.shahd.kitchen.Batch5RenderTest
+          - name: atlas
+            cls: com.shahd.kitchen.AtlasRenderTest
+          - name: mood
+            cls: com.shahd.kitchen.MoodRenderTest
+          - name: occasions
+            cls: com.shahd.kitchen.OccasionsRenderTest
+          - name: profile
+            cls: com.shahd.kitchen.ProfileRenderTest
     steps:
       - uses: actions/checkout@v4
         with:
@@ -558,23 +582,17 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Render the screens
+      - name: Render ${{ matrix.name }}
         run: |
           mkdir -p docs/design-renders
-          set +e
-          for C in Features35RenderTest ScreenRenderTest RealScreensRenderTest \
-                   Batch2RenderTest Batch3MusakhanRenderTest Batch5RenderTest \
-                   AtlasRenderTest MoodRenderTest OccasionsRenderTest ProfileRenderTest; do
-            echo "=== $C"
-            ./gradlew :app:testDebugUnitTest --tests "com.shahd.kitchen.$C" \
-              --console=plain -PtestForks=1 || echo "$C failed, shots before the failure are kept"
-          done
+          ./gradlew :app:testDebugUnitTest --tests "${{ matrix.cls }}" \
+            --console=plain -PtestForks=1 || echo "render failed, shots before the failure are kept"
           echo "--- renders ---"
-          ls -l docs/design-renders | tail -20
+          ls -l docs/design-renders | tail -40
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: zad-screens-${{ github.run_id }}
+          name: zad-screens-${{ github.run_id }}-${{ matrix.name }}
           path: docs/design-renders/*.png
           if-no-files-found: warn
           retention-days: 14
