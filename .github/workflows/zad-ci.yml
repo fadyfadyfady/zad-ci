@@ -33,6 +33,10 @@ on:
         description: "1 = run only the diagnostic job: Gradle sanity, then one test class."
         required: false
         default: "0"
+      retest:
+        description: "1 = re-run only the classes that failed, one per job, one fork each."
+        required: false
+        default: "0"
 
 permissions:
   contents: read
@@ -44,7 +48,7 @@ jobs:
   # One job per three test classes. fail-fast stays false so one broken class
   # never hides the other 157.
   tests:
-    if: inputs.diagnose != '1' && inputs.apk != '1'
+    if: inputs.diagnose != '1' && inputs.apk != '1' && inputs.retest != '1'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -203,6 +207,90 @@ jobs:
           for name, t, b, s in rows:
               print(("FAIL " if b else "ok   ") + name + " tests=" + str(t) + " failed=" + str(b) + " skipped=" + str(s))
           print("TOTAL classes=" + str(len(rows)) + " tests=" + str(total) + " failed=" + str(bad))
+          PY
+          exit $rc
+
+  # The classes that failed under four parallel forks, re-run one per job with a
+  # single fork. A timeout and a real assertion failure look the same in a log;
+  # this tells them apart on the same tree.
+  retest:
+    if: inputs.retest == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: r01
+            cls: 'com.shahd.kitchen.Batch2RenderTest'
+          - name: r02
+            cls: 'com.shahd.kitchen.Batch3MusakhanRenderTest'
+          - name: r03
+            cls: 'com.shahd.kitchen.Batch5RenderTest'
+          - name: r04
+            cls: 'com.shahd.kitchen.Features35RenderTest'
+          - name: r05
+            cls: 'com.shahd.kitchen.KitchenMapRenderTest'
+          - name: r06
+            cls: 'com.shahd.kitchen.MealCategoryRenderTest'
+          - name: r07
+            cls: 'com.shahd.kitchen.MansafDajajRenderTest'
+          - name: r08
+            cls: 'com.shahd.kitchen.OccasionsRenderTest'
+          - name: r09
+            cls: 'com.shahd.kitchen.OwnerDecisionsRenderTest'
+          - name: r10
+            cls: 'com.shahd.kitchen.PickerEndOfListTest'
+          - name: r11
+            cls: 'com.shahd.kitchen.PickerEolIdleProbeTest'
+          - name: r12
+            cls: 'com.shahd.kitchen.ProfileRenderTest'
+          - name: r13
+            cls: 'com.shahd.kitchen.QaScenarioPackTest'
+          - name: r14
+            cls: 'com.shahd.kitchen.RamadanCountCheckTest'
+          - name: r15
+            cls: 'com.shahd.kitchen.RealScreensRenderTest'
+          - name: r16
+            cls: 'com.shahd.kitchen.ScreenRenderTest'
+          - name: r17
+            cls: 'com.shahd.kitchen.ServingsScalerPressTest'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.PRIVATE_REPO }}
+          ssh-key: ${{ secrets.ZAD_DEPLOY_KEY }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: zad-gradle-${{ hashFiles('**/*.kt', '**/*.kts', 'gradle/**') }}
+          restore-keys: |
+            zad-gradle-
+      - uses: gradle/actions/setup-gradle@v4
+      - name: One class, one fork
+        run: |
+          START=$(date +%s)
+          set +e
+          ./gradlew :app:testDebugUnitTest --tests '${{ matrix.cls }}' -PtestForks=1 --console=plain --stacktrace
+          rc=$?
+          echo "retest ${{ matrix.name }} ${{ matrix.cls }} exit=$rc elapsed=$(($(date +%s)-START))s"
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          for f in sorted(glob.glob("**/build/test-results/**/*.xml", recursive=True)):
+              try:
+                  r = ET.parse(f).getroot()
+              except Exception:
+                  continue
+              print(("FAIL " if int(r.get("failures", 0)) + int(r.get("errors", 0)) else "ok   ")
+                    + r.get("name", "?") + " tests=" + r.get("tests", "0")
+                    + " failed=" + str(int(r.get("failures", 0)) + int(r.get("errors", 0))))
           PY
           exit $rc
 
