@@ -94,7 +94,7 @@ jobs:
           START=$(date +%s)
           set +e
           java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain \
-            :app:assembleDebugUnitTest --no-daemon --build-cache -Dorg.gradle.workers.max=2 > /tmp/build.log 2>&1
+            :app:assembleDebugUnitTest --no-daemon --build-cache -Dorg.gradle.workers.max=4 > /tmp/build.log 2>&1
           brc=$?
           MID=$(date +%s)
           echo "build: $((MID-START))s exit=$brc"
@@ -110,7 +110,7 @@ jobs:
             for f in $(echo "$FILTERS" | tr ',' ' '); do ARGS="$ARGS --tests $f"; done
           fi
           java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain \
-            :app:testDebugUnitTest --no-daemon --build-cache -Dorg.gradle.workers.max=2 $ARGS > /tmp/test.log 2>&1
+            :app:testDebugUnitTest --no-daemon --build-cache -Dorg.gradle.workers.max=4 $ARGS > /tmp/test.log 2>&1
           trc=$?
           END=$(date +%s)
           echo "tests: $((END-MID))s exit=$trc"
@@ -147,7 +147,7 @@ jobs:
         run: |
           START=$(date +%s)
           java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain \
-            :app:assembleDebugUnitTest --no-daemon --build-cache -Dorg.gradle.workers.max=2
+            :app:assembleDebugUnitTest --no-daemon --build-cache -Dorg.gradle.workers.max=4
           echo "warm build: $(( $(date +%s) - START ))s"
       - uses: actions/cache@v4
         with:
@@ -224,7 +224,7 @@ jobs:
             fi
             set +e
             timeout 20m java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain \
-              :app:testDebugUnitTest --no-daemon --build-cache -Dorg.gradle.workers.max=2 --tests "$c" > /tmp/class.log 2>&1
+              :app:testDebugUnitTest --no-daemon --build-cache -Dorg.gradle.workers.max=4 --tests "$c" > /tmp/class.log 2>&1
             rc=$?
             set -e
             if [ $rc -eq 0 ]; then echo "ok   $c"; else echo "FAIL $c (exit $rc)"; echo "$c FAIL exit=$rc" >> summary.txt; fi
