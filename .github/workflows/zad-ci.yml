@@ -288,9 +288,13 @@ jobs:
                   r = ET.parse(f).getroot()
               except Exception:
                   continue
-              print(("FAIL " if int(r.get("failures", 0)) + int(r.get("errors", 0)) else "ok   ")
-                    + r.get("name", "?") + " tests=" + r.get("tests", "0")
-                    + " failed=" + str(int(r.get("failures", 0)) + int(r.get("errors", 0))))
+              bad = int(r.get("failures", 0)) + int(r.get("errors", 0))
+              print(("FAIL " if bad else "ok   ") + r.get("name", "?")
+                    + " tests=" + r.get("tests", "0") + " failed=" + str(bad))
+              for case in r.iter("testcase"):
+                  for fail in list(case.iter("failure")) + list(case.iter("error")):
+                      first = (fail.get("message") or "").splitlines()
+                      print("   " + case.get("name", "?") + ": " + (first[0][:300] if first else "(no message)"))
           PY
           exit $rc
 
