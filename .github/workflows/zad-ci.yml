@@ -593,7 +593,7 @@ jobs:
         if: always()
         with:
           name: zad-screens-${{ github.run_id }}-${{ matrix.name }}
-          path: docs/design-renders/*.png
+          path: docs/design-renders/**/*.png
           if-no-files-found: warn
           retention-days: 14
 
