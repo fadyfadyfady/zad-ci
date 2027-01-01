@@ -33,6 +33,10 @@ on:
         description: "1 = run only the diagnostic job: Gradle sanity, then one test class."
         required: false
         default: "0"
+      diagnose_class:
+        description: "The class the diagnostic job runs when diagnose=1."
+        required: false
+        default: "com.shahd.kitchen.Batch2RenderTest"
       retest:
         description: "1 = re-run only the classes that failed, one per job, one fork each."
         required: false
@@ -860,10 +864,16 @@ jobs:
           exit $(( rc1 != 0 ? rc1 : rc2 ))
       - name: One test class, twenty minutes
         timeout-minutes: 20
+        env:
+          # 2027-01-01: the class is an input now. The diagnostic job is how a
+          # single measurement gets taken without dispatching the 183-job
+          # matrix — DiagnosticsPrintTest's DIAG lines are the case that needed
+          # it, and hardcoding Batch2RenderTest made them unreachable.
+          DIAGNOSE_CLASS: ${{ inputs.diagnose_class }}
         run: |
           START=$(date +%s)
           set +e
-          ./gradlew :app:testDebugUnitTest --tests 'com.shahd.kitchen.Batch2RenderTest' --console=plain --stacktrace
+          ./gradlew :app:testDebugUnitTest --tests "$DIAGNOSE_CLASS" --console=plain --stacktrace
           rc=$?
           echo "one-class test exit=$rc elapsed=$(($(date +%s)-START))s"
           ls -l app/build/test-results/testDebugUnitTest/ 2>/dev/null | head -20
