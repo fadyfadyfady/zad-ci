@@ -437,6 +437,8 @@ jobs:
             cls: 'com.shahd.kitchen.RamadanCountCheckTest'
           - name: qa
             cls: 'com.shahd.kitchen.QaScenarioPackTest'
+          - name: warm
+            cls: 'com.shahd.kitchen.WarmStartMaintenanceTest'
     steps:
       - uses: actions/checkout@v4
         with:
