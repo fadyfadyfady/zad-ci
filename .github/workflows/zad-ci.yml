@@ -264,6 +264,8 @@ jobs:
           - name: t100
             classes: 'com.shahd.kitchen.Integration59DisplayRenderTest'
           - name: t101
+            classes: 'com.shahd.kitchen.CardQualifierRenderTest'
+          - name: t101
             classes: 'com.shahd.kitchen.Integration60DisplayRenderTest'
           - name: t102
             classes: 'com.shahd.kitchen.Integration61DisplayRenderTest'
@@ -445,6 +447,15 @@ jobs:
             cls: 'com.shahd.kitchen.DiagnosticsPrintTest'
           - name: drift
             cls: 'com.shahd.kitchen.DisplayTotalsDriftTest'
+          # 2027-01-01: the retest matrix is the only dispatch path that can run
+          # a single class on demand, so the classes being worked get an entry
+          # here as well as in the full matrix.
+          - name: cardqual
+            cls: 'com.shahd.kitchen.CardQualifierRenderTest'
+          - name: features35
+            cls: 'com.shahd.kitchen.Features35RenderTest'
+          - name: coldstart
+            cls: 'com.shahd.kitchen.ColdStartCaptureTest'
     steps:
       - uses: actions/checkout@v4
         with:
