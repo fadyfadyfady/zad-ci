@@ -515,15 +515,33 @@ jobs:
       - name: Render ${{ matrix.name }}
         run: |
           mkdir -p docs/design-renders
+          set +e
           ./gradlew :app:testDebugUnitTest --tests "${{ matrix.cls }}" \
-            --console=plain -PtestForks=1 || echo "render failed, shots before the failure are kept"
+            --console=plain -PtestForks=1
+          rc=$?
+          # The shots before a failure are still kept and uploaded, but the
+          # JOB STATUS now tells the truth: a failing render test fails the
+          # job. Before this, "|| echo ..." swallowed the failure and every
+          # screens run reported success (run 53058444357 failed its test and
+          # still showed green).
+          echo "render exit=$rc (shots before a failure are kept and uploaded)"
           echo "--- renders ---"
           ls -l docs/design-renders | tail -40
+          exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: zad-screens-${{ github.run_id }}-${{ matrix.name }}
           path: docs/design-renders/**/*.png
+          if-no-files-found: warn
+          retention-days: 14
+      # The numbers an assertion compared live in the JUnit XML system-out,
+      # never in the Gradle log (Gradle hides test stdout).
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xml-screens-${{ github.run_id }}-${{ matrix.name }}
+          path: app/build/test-results/testDebugUnitTest/*.xml
           if-no-files-found: warn
           retention-days: 14
 
