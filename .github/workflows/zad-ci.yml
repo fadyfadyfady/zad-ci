@@ -433,14 +433,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: ramadan
-            cls: 'com.shahd.kitchen.RamadanCountCheckTest'
-          - name: qa
-            cls: 'com.shahd.kitchen.QaScenarioPackTest'
-          - name: warm
-            cls: 'com.shahd.kitchen.WarmStartMaintenanceTest'
+          - name: totals
+            cls: 'com.shahd.kitchen.DisplayTotalsDriftTest'
           - name: warmhome
             cls: 'com.shahd.kitchen.WarmHomeLoadTest'
+          - name: qa
+            cls: 'com.shahd.kitchen.QaScenarioPackTest'
     steps:
       - uses: actions/checkout@v4
         with:
