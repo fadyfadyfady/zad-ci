@@ -578,7 +578,12 @@ jobs:
     needs: compile
     if: inputs.retest == '1'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    # 2027-01-01: was 35. A single method that walks every entry (smoke, 39 of
+    # them) burns awaitText's 60 s timeout per missing text, so 35 minutes
+    # cancels it before it can report - the same wall that cancelled t051-t087
+    # in run 53134552710. 70 minutes is the diagnostic setting, not the final
+    # one: it goes back to 35 once the missing text is understood.
+    timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
