@@ -59,8 +59,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: diag
-            cls: 'com.shahd.kitchen.DiagnosticsPrintTest'
+          - name: t019
+            cls: 'com.shahd.kitchen.ColdStartCaptureTest'
+          - name: t035
+            cls: 'com.shahd.kitchen.Features35RenderTest'
     steps:
       - uses: actions/checkout@v4
         with:
