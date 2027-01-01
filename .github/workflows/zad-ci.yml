@@ -56,16 +56,27 @@ jobs:
   # single SHA; this job is the one that makes poisoning impossible.
   compile:
     runs-on: ubuntu-latest
+    # The SHA this job proved. Every other job checks out exactly this commit,
+    # so the matrix's denominator is the tree the gate compiled. Without it a
+    # run dispatched just before a push compiles the old tree and then builds
+    # the new one: measured 2027-01-01, run 53118335112 compiled 9762d17 and
+    # its six test jobs checked out 4c333227, which carried a broken import.
+    outputs:
+      sha: ${{ steps.gate.outputs.sha }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
           repository: ${{ env.PRIVATE_REPO }}
+          ref: ${{ needs.compile.outputs.sha }}
           ssh-key: ${{ secrets.ZAD_DEPLOY_KEY }}
           persist-credentials: false
       - name: Name the tree
+        id: gate
         run: |
-          echo "COMPILE GATE sha=$(git rev-parse HEAD)"
+          SHA=$(git rev-parse HEAD)
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "COMPILE GATE sha=$SHA"
           git log -1 --format='COMPILE GATE commit %h %s'
       - uses: actions/setup-java@v4
         with:
@@ -424,6 +435,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ${{ env.PRIVATE_REPO }}
+          ref: ${{ needs.compile.outputs.sha }}
           ssh-key: ${{ secrets.ZAD_DEPLOY_KEY }}
           persist-credentials: false
       - uses: actions/setup-java@v4
@@ -498,6 +510,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ${{ env.PRIVATE_REPO }}
+          ref: ${{ needs.compile.outputs.sha }}
           ssh-key: ${{ secrets.ZAD_DEPLOY_KEY }}
           persist-credentials: false
       - uses: actions/setup-java@v4
@@ -563,6 +576,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ${{ env.PRIVATE_REPO }}
+          ref: ${{ needs.compile.outputs.sha }}
           ssh-key: ${{ secrets.ZAD_DEPLOY_KEY }}
           persist-credentials: false
       - uses: actions/setup-java@v4
@@ -613,6 +627,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ${{ env.PRIVATE_REPO }}
+          ref: ${{ needs.compile.outputs.sha }}
           ssh-key: ${{ secrets.ZAD_DEPLOY_KEY }}
           persist-credentials: false
       - uses: actions/setup-java@v4
