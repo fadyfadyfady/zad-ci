@@ -375,6 +375,8 @@ jobs:
             classes: 'com.shahd.kitchen.WrittenDishesRenderTest'
           - name: t158
             classes: 'com.shahd.kitchen.notifications.ScheduleBootReceiverTest'
+          - name: t159
+            cls: 'com.shahd.kitchen.StepTimingReadPathTest'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -433,12 +435,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - name: readpath
+            cls: 'com.shahd.kitchen.StepTimingReadPathTest'
           - name: stepdur
             cls: 'com.shahd.kitchen.DiagnosticsPrintTest'
           - name: drift
             cls: 'com.shahd.kitchen.DisplayTotalsDriftTest'
-          - name: t019
-            cls: 'com.shahd.kitchen.ColdStartCaptureTest'
     steps:
       - uses: actions/checkout@v4
         with:
