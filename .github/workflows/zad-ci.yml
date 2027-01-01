@@ -447,7 +447,10 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: zad-gradle-${{ hashFiles('**/*.kt', '**/*.kts', 'gradle/**') }}
+          # hashFiles runs on the PRIVATE repository here, which is checked out
+          # above, so keying on the build files is meaningful. The old key hashed
+          # **/*.kt, which made every source change a full cold cache.
+          key: zad-gradle-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/build.gradle.kts', 'settings.gradle.kts', 'build.gradle.kts') }}
           restore-keys: |
             zad-gradle-
       - uses: gradle/actions/setup-gradle@v4
@@ -522,7 +525,10 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: zad-gradle-${{ hashFiles('**/*.kt', '**/*.kts', 'gradle/**') }}
+          # hashFiles runs on the PRIVATE repository here, which is checked out
+          # above, so keying on the build files is meaningful. The old key hashed
+          # **/*.kt, which made every source change a full cold cache.
+          key: zad-gradle-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/build.gradle.kts', 'settings.gradle.kts', 'build.gradle.kts') }}
           restore-keys: |
             zad-gradle-
       - uses: gradle/actions/setup-gradle@v4
