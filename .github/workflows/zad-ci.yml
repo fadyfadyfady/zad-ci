@@ -435,6 +435,8 @@ jobs:
         include:
           - name: ramadan
             cls: 'com.shahd.kitchen.RamadanCountCheckTest'
+          - name: qa
+            cls: 'com.shahd.kitchen.QaScenarioPackTest'
     steps:
       - uses: actions/checkout@v4
         with:
