@@ -547,7 +547,7 @@ jobs:
           for f in $(ls app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null); do
             cp "$f" /tmp/keep/
           done
-          for d in hidden_files/integration20-*; do
+          for d in hidden_files/integration*; do
             [ -d "$d" ] || continue
             for t in "$d"/*; do
               [ -f "$t" ] || continue
@@ -678,6 +678,31 @@ jobs:
                       print("   " + case.get("name", "?") + ": " + (first[0][:300] if first else "(no message)"))
           PY
           exit $rc
+      # 2027-01-01: the XML alone was not enough. A render class reports only
+      # "N/M recipes FAILED display: [ids]" in its assertion message; the per-entry
+      # reason (its stage tag and the text it could not find) lives in the TSV the
+      # class writes under hidden_files/. Cat it here so a failure is readable in
+      # the log, not one dispatch away.
+      - name: Print the per-entry results a render class wrote
+        if: always()
+        run: |
+          found=0
+          for d in hidden_files/integration*; do
+            [ -d "$d" ] || continue
+            for t in "$d"/*; do
+              [ -f "$t" ] || continue
+              found=1
+              sz=$(stat -c%s "$t" 2>/dev/null || echo 0)
+              if [ "$sz" -le 60000 ]; then
+                echo "=== $t ($sz bytes)"
+                cat "$t"
+              else
+                echo "=== $t ($sz bytes) too big to cat"
+                head -c 20000 "$t"
+              fi
+            done
+          done
+          [ "$found" = 1 ] || echo "(this class wrote no hidden_files/ results)"
       - name: Keep the JUnit XML, which holds each test's own stdout
         if: always()
         uses: actions/upload-artifact@v4
