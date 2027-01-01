@@ -439,6 +439,8 @@ jobs:
             cls: 'com.shahd.kitchen.QaScenarioPackTest'
           - name: warm
             cls: 'com.shahd.kitchen.WarmStartMaintenanceTest'
+          - name: warmhome
+            cls: 'com.shahd.kitchen.WarmHomeLoadTest'
     steps:
       - uses: actions/checkout@v4
         with:
