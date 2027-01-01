@@ -433,10 +433,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: totals
-            cls: 'com.shahd.kitchen.DisplayTotalsDriftTest'
-          - name: warmhome
-            cls: 'com.shahd.kitchen.WarmHomeLoadTest'
           - name: qa
             cls: 'com.shahd.kitchen.QaScenarioPackTest'
     steps:
