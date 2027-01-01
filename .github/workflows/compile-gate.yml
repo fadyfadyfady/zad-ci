@@ -1,0 +1,77 @@
+name: compile-gate
+
+# The one job that answers one question about one tree: does it compile?
+#
+# Why it exists: 2027-01-01, run 53112795214 died on three e: lines in
+# DiagnosticsPrintTest.kt and took nine matrix jobs down with it before any test
+# ran. A compile error must cost one short job, not a matrix, and no claim about
+# a tree may be made before this workflow is green on that exact SHA.
+#
+# It prints the resolved commit at the start and again at the end, so a green run
+# names the tree it proved and an older green cannot be quoted for a newer SHA.
+#
+# Trigger: manual dispatch with the ref to prove (default main), plus a push that
+# touches this file so the workflow itself is exercised. A push to the PRIVATE
+# repository cannot start a workflow here without a cross-repo token or a paid
+# workflow on the private side (and the private repository's push trigger stays
+# off permanently), so the rule is procedural for now: dispatch this with the SHA
+# you are about to test, wait for green, then dispatch the matrix.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch or commit in the private repository to compile."
+        required: false
+        default: "main"
+  push:
+    paths:
+      - '.github/workflows/compile-gate.yml'
+
+permissions:
+  contents: read
+
+env:
+  PRIVATE_REPO: fadyfadyfady/Kitchen
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.PRIVATE_REPO }}
+          ref: ${{ inputs.ref || 'main' }}
+          ssh-key: ${{ secrets.ZAD_DEPLOY_KEY }}
+          persist-credentials: false
+      - name: Name the tree
+        run: |
+          echo "COMPILE GATE requested=${{ inputs.ref || 'main' }} sha=$(git rev-parse HEAD)"
+          git log -1 --format='COMPILE GATE commit %h %s'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: zad-compile-v1
+          restore-keys: |
+            zad-compile-
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compile main and unit-test sources
+        run: |
+          START=$(date +%s)
+          set +e
+          ./gradlew :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --console=plain --stacktrace
+          rc=$?
+          echo "COMPILE GATE exit=$rc elapsed=$(($(date +%s)-START))s sha=$(git rev-parse HEAD)"
+          if [ $rc -ne 0 ]; then
+            echo "COMPILE GATE FAILED: fix the e: lines above before any matrix dispatch."
+          else
+            echo "COMPILE GATE GREEN: this tree compiles; a matrix dispatch may now run on this sha."
+          fi
+          exit $rc
