@@ -602,6 +602,31 @@ jobs:
           # the only input that can run one chosen class on demand.
           - name: globalsearch
             cls: 'com.shahd.kitchen.GlobalSearchRenderTest'
+          # 2027-01-01: the Integration* family's diagnosis path. These three
+          # classes are the evidence for why the family burns 60 s per entry and
+          # cancels at 45 min: one failed (Integration20), two were cancelled
+          # (Integration18, Integration10). Per method, so a verdict fits inside
+          # this job's 35 minutes.
+          - name: int20-smoke
+            cls: 'com.shahd.kitchen.Integration20DisplayRenderTest.smoke'
+          - name: int20-b01
+            cls: 'com.shahd.kitchen.Integration20DisplayRenderTest.b01'
+          - name: int18-smoke
+            cls: 'com.shahd.kitchen.Integration18DisplayRenderTest.smoke'
+          - name: int18-b01
+            cls: 'com.shahd.kitchen.Integration18DisplayRenderTest.b01'
+          - name: int18-b02
+            cls: 'com.shahd.kitchen.Integration18DisplayRenderTest.b02'
+          - name: int10-smoke
+            cls: 'com.shahd.kitchen.Integration10DisplayRenderTest.smoke'
+          - name: int10-b01
+            cls: 'com.shahd.kitchen.Integration10DisplayRenderTest.b01'
+          - name: int10-b02
+            cls: 'com.shahd.kitchen.Integration10DisplayRenderTest.b02'
+          - name: int10-b03
+            cls: 'com.shahd.kitchen.Integration10DisplayRenderTest.b03'
+          - name: int10-b04
+            cls: 'com.shahd.kitchen.Integration10DisplayRenderTest.b04'
     steps:
       - uses: actions/checkout@v4
         with:
