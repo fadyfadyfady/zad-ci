@@ -211,8 +211,18 @@ jobs:
             classes: 'com.shahd.kitchen.IngredientPhotoMeasureTest'
           - name: t050
             classes: 'com.shahd.kitchen.IngredientPhrasingSweepTest'
-          - name: t051
-            classes: 'com.shahd.kitchen.Integration10DisplayRenderTest'
+          # 2027-01-01: split per test method - same reason as t052/t055/t057 below:
+          # cancelled at exactly 45 minutes, so the class had no verdict at all.
+          - name: t051-smoke
+            classes: 'com.shahd.kitchen.Integration10DisplayRenderTest.smoke'
+          - name: t051-b01
+            classes: 'com.shahd.kitchen.Integration10DisplayRenderTest.b01'
+          - name: t051-b02
+            classes: 'com.shahd.kitchen.Integration10DisplayRenderTest.b02'
+          - name: t051-b03
+            classes: 'com.shahd.kitchen.Integration10DisplayRenderTest.b03'
+          - name: t051-b04
+            classes: 'com.shahd.kitchen.Integration10DisplayRenderTest.b04'
           # 2027-01-01: split per test method. As one job this class ran past the
           # 45-minute timeout and was CANCELLED (run 53134552710: t052, t055, t057
           # killed at exactly 45 min), which is neither a pass nor a failure - an
@@ -243,8 +253,14 @@ jobs:
             classes: 'com.shahd.kitchen.Integration14DisplayRenderTest.b02'
           - name: t055-b03
             classes: 'com.shahd.kitchen.Integration14DisplayRenderTest.b03'
-          - name: t056
-            classes: 'com.shahd.kitchen.Integration15DisplayRenderTest'
+          # 2027-01-01: split per test method - same reason as t052/t055/t057 below:
+          # cancelled at exactly 45 minutes, so the class had no verdict at all.
+          - name: t056-smoke
+            classes: 'com.shahd.kitchen.Integration15DisplayRenderTest.smoke'
+          - name: t056-b01
+            classes: 'com.shahd.kitchen.Integration15DisplayRenderTest.b01'
+          - name: t056-b02
+            classes: 'com.shahd.kitchen.Integration15DisplayRenderTest.b02'
           # 2027-01-01: split per test method. As one job this class ran past the
           # 45-minute timeout and was CANCELLED (run 53134552710: t052, t055, t057
           # killed at exactly 45 min), which is neither a pass nor a failure - an
