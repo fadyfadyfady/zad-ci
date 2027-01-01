@@ -482,6 +482,43 @@ jobs:
           PY
           exit $rc
 
+      # 2027-01-01, added after three failures in run 53134552710 cost a whole
+      # cycle each because a matrix job printed counts only: a green class and a
+      # red class looked identical beyond "failed=1", and the failing recipe
+      # list inside an assertion message was unreachable. The matrix job now
+      # keeps every JUnit XML (which holds each test's own stdout) and cats the
+      # TSVs a render class writes, so a failure can be read instead of re-run.
+      - name: Keep the JUnit XML and anything the class wrote
+        if: always()
+        run: |
+          mkdir -p /tmp/keep
+          for f in $(ls app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null); do
+            cp "$f" /tmp/keep/
+          done
+          for d in hidden_files/integration20-*; do
+            [ -d "$d" ] || continue
+            for t in "$d"/*; do
+              [ -f "$t" ] || continue
+              sz=$(stat -c%s "$t" 2>/dev/null || echo 0)
+              if [ "$sz" -le 60000 ]; then
+                echo "=== $t ($sz bytes)"
+                cat "$t"
+              else
+                echo "=== $t ($sz bytes) too big to cat, kept as an artifact"
+                cp "$t" /tmp/keep/
+              fi
+            done
+          done
+          ls -l /tmp/keep
+      - name: Upload this job's JUnit XML
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xml-${{ matrix.name }}
+          path: /tmp/keep/*
+          if-no-files-found: ignore
+          retention-days: 7
+
   # The classes that failed under four parallel forks, re-run one per job with a
   # single fork. A timeout and a real assertion failure look the same in a log;
   # this tells them apart on the same tree.
@@ -509,6 +546,10 @@ jobs:
             cls: 'com.shahd.kitchen.Features35RenderTest'
           - name: coldstart
             cls: 'com.shahd.kitchen.ColdStartCaptureTest'
+          # 2027-01-01: single-class dispatch path for the t040 fix. retest is
+          # the only input that can run one chosen class on demand.
+          - name: globalsearch
+            cls: 'com.shahd.kitchen.GlobalSearchRenderTest'
     steps:
       - uses: actions/checkout@v4
         with:
