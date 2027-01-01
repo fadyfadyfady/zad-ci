@@ -213,18 +213,54 @@ jobs:
             classes: 'com.shahd.kitchen.IngredientPhrasingSweepTest'
           - name: t051
             classes: 'com.shahd.kitchen.Integration10DisplayRenderTest'
-          - name: t052
-            classes: 'com.shahd.kitchen.Integration11DisplayRenderTest'
+          # 2027-01-01: split per test method. As one job this class ran past the
+          # 45-minute timeout and was CANCELLED (run 53134552710: t052, t055, t057
+          # killed at exactly 45 min), which is neither a pass nor a failure - an
+          # unmeasured class. One method per job keeps every verdict inside the limit.
+          - name: t052-smoke
+            classes: 'com.shahd.kitchen.Integration11DisplayRenderTest.smoke'
+          - name: t052-b01
+            classes: 'com.shahd.kitchen.Integration11DisplayRenderTest.b01'
+          - name: t052-b02
+            classes: 'com.shahd.kitchen.Integration11DisplayRenderTest.b02'
+          - name: t052-b03
+            classes: 'com.shahd.kitchen.Integration11DisplayRenderTest.b03'
+          - name: t052-b04
+            classes: 'com.shahd.kitchen.Integration11DisplayRenderTest.b04'
           - name: t053
             classes: 'com.shahd.kitchen.Integration12DisplayRenderTest'
           - name: t054
             classes: 'com.shahd.kitchen.Integration13DisplayRenderTest'
-          - name: t055
-            classes: 'com.shahd.kitchen.Integration14DisplayRenderTest'
+          # 2027-01-01: split per test method. As one job this class ran past the
+          # 45-minute timeout and was CANCELLED (run 53134552710: t052, t055, t057
+          # killed at exactly 45 min), which is neither a pass nor a failure - an
+          # unmeasured class. One method per job keeps every verdict inside the limit.
+          - name: t055-smoke
+            classes: 'com.shahd.kitchen.Integration14DisplayRenderTest.smoke'
+          - name: t055-b01
+            classes: 'com.shahd.kitchen.Integration14DisplayRenderTest.b01'
+          - name: t055-b02
+            classes: 'com.shahd.kitchen.Integration14DisplayRenderTest.b02'
+          - name: t055-b03
+            classes: 'com.shahd.kitchen.Integration14DisplayRenderTest.b03'
           - name: t056
             classes: 'com.shahd.kitchen.Integration15DisplayRenderTest'
-          - name: t057
-            classes: 'com.shahd.kitchen.Integration16DisplayRenderTest'
+          # 2027-01-01: split per test method. As one job this class ran past the
+          # 45-minute timeout and was CANCELLED (run 53134552710: t052, t055, t057
+          # killed at exactly 45 min), which is neither a pass nor a failure - an
+          # unmeasured class. One method per job keeps every verdict inside the limit.
+          - name: t057-smoke
+            classes: 'com.shahd.kitchen.Integration16DisplayRenderTest.smoke'
+          - name: t057-b01
+            classes: 'com.shahd.kitchen.Integration16DisplayRenderTest.b01'
+          - name: t057-b02
+            classes: 'com.shahd.kitchen.Integration16DisplayRenderTest.b02'
+          - name: t057-b03
+            classes: 'com.shahd.kitchen.Integration16DisplayRenderTest.b03'
+          - name: t057-b04
+            classes: 'com.shahd.kitchen.Integration16DisplayRenderTest.b04'
+          - name: t057-b05
+            classes: 'com.shahd.kitchen.Integration16DisplayRenderTest.b05'
           - name: t058
             classes: 'com.shahd.kitchen.Integration17DisplayRenderTest'
           - name: t059
