@@ -486,7 +486,7 @@ jobs:
           - name: t158
             classes: 'com.shahd.kitchen.notifications.ScheduleBootReceiverTest'
           - name: t159
-            cls: 'com.shahd.kitchen.StepTimingReadPathTest'
+            classes: 'com.shahd.kitchen.StepTimingReadPathTest'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -544,6 +544,16 @@ jobs:
           CLASSES: ${{ matrix.classes }}
         run: |
           START=$(date +%s)
+          # 2027-01-02 (run 53189056467 t159): the entry carried its class
+          # under the wrong matrix key, so --tests got an empty argument and
+          # Gradle failed the build while the summary printed
+          # "classes=0 tests=0 failed=0" — a job that ran nothing looked like a
+          # test failure and told nobody why. An empty class list is now a loud
+          # configuration error, not a silent zero.
+          if [ -z "$CLASSES" ]; then
+            echo "::error::this matrix entry has an empty class list (check the 'classes' key in the matrix include)"
+            exit 1
+          fi
           set +e
           ./gradlew :app:testDebugUnitTest --tests "$CLASSES" --console=plain --stacktrace
           rc=$?
