@@ -506,6 +506,35 @@ jobs:
           restore-keys: |
             zad-gradle-
       - uses: gradle/actions/setup-gradle@v4
+      # 2027-01-01: Robolectric downloads android-all-instrumented from Maven
+      # Central at test time. A failed fetch is reported as a test failure
+      # ("Failed to fetch maven artifact …"), which is a red build that says
+      # nothing about the code. Cache the jar and fetch it once, retried.
+      - name: Cache Robolectric's android-all jar
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-android-all-instrumented-14-10818077-i4
+          restore-keys: |
+            robolectric-android-all-instrumented-
+      - name: Prefetch the android-all jar (retried, never fails the job)
+        run: |
+          D="$HOME/.m2/repository/org/robolectric/android-all-instrumented/14-robolectric-10818077-i4"
+          F="$D/android-all-instrumented-14-robolectric-10818077-i4.jar"
+          mkdir -p "$D"
+          if [ -s "$F" ]; then echo "already present: $(stat -c%s "$F") bytes"; exit 0; fi
+          URL="https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/14-robolectric-10818077-i4/android-all-instrumented-14-robolectric-10818077-i4.jar"
+          for i in 1 2 3 4 5; do
+            if curl -fsSL --retry 3 --max-time 300 -o "$F.part" "$URL"; then
+              mv "$F.part" "$F"
+              echo "fetched $(stat -c%s "$F") bytes on attempt $i"
+              exit 0
+            fi
+            echo "attempt $i failed, sleeping 10s"
+            sleep 10
+          done
+          echo "could not prefetch; the test resolver will try on its own"
+          exit 0
       - name: Run this group
         env:
           CLASSES: ${{ matrix.classes }}
@@ -655,6 +684,35 @@ jobs:
           restore-keys: |
             zad-gradle-
       - uses: gradle/actions/setup-gradle@v4
+      # 2027-01-01: Robolectric downloads android-all-instrumented from Maven
+      # Central at test time. A failed fetch is reported as a test failure
+      # ("Failed to fetch maven artifact …"), which is a red build that says
+      # nothing about the code. Cache the jar and fetch it once, retried.
+      - name: Cache Robolectric's android-all jar
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-android-all-instrumented-14-10818077-i4
+          restore-keys: |
+            robolectric-android-all-instrumented-
+      - name: Prefetch the android-all jar (retried, never fails the job)
+        run: |
+          D="$HOME/.m2/repository/org/robolectric/android-all-instrumented/14-robolectric-10818077-i4"
+          F="$D/android-all-instrumented-14-robolectric-10818077-i4.jar"
+          mkdir -p "$D"
+          if [ -s "$F" ]; then echo "already present: $(stat -c%s "$F") bytes"; exit 0; fi
+          URL="https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/14-robolectric-10818077-i4/android-all-instrumented-14-robolectric-10818077-i4.jar"
+          for i in 1 2 3 4 5; do
+            if curl -fsSL --retry 3 --max-time 300 -o "$F.part" "$URL"; then
+              mv "$F.part" "$F"
+              echo "fetched $(stat -c%s "$F") bytes on attempt $i"
+              exit 0
+            fi
+            echo "attempt $i failed, sleeping 10s"
+            sleep 10
+          done
+          echo "could not prefetch; the test resolver will try on its own"
+          exit 0
       - name: One class, one fork
         run: |
           START=$(date +%s)
