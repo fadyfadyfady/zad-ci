@@ -433,8 +433,26 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: qa
-            cls: 'com.shahd.kitchen.QaScenarioPackTest'
+          - name: t019
+            cls: 'com.shahd.kitchen.ColdStartCaptureTest'
+          - name: t012
+            cls: 'com.shahd.kitchen.Batch5RenderTest'
+          - name: t020
+            cls: 'com.shahd.kitchen.ContainsWordClassificationTest'
+          - name: t017
+            cls: 'com.shahd.kitchen.ChallengesRenderTest'
+          - name: t040
+            cls: 'com.shahd.kitchen.GlobalSearchRenderTest'
+          - name: t035
+            cls: 'com.shahd.kitchen.Features35RenderTest'
+          - name: t074
+            cls: 'com.shahd.kitchen.Integration33DisplayRenderTest'
+          - name: t092
+            cls: 'com.shahd.kitchen.Integration51DisplayRenderTest'
+          - name: t113
+            cls: 'com.shahd.kitchen.MealCategoryRenderTest'
+          - name: diag
+            cls: 'com.shahd.kitchen.DiagnosticsPrintTest'
     steps:
       - uses: actions/checkout@v4
         with:
