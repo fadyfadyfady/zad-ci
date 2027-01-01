@@ -877,6 +877,15 @@ jobs:
           rc=$?
           echo "one-class test exit=$rc elapsed=$(($(date +%s)-START))s"
           ls -l app/build/test-results/testDebugUnitTest/ 2>/dev/null | head -20
+          # 2027-01-02: the DIAG/PERF lines a diagnostic run exists to collect
+          # live in the test's stdout, which Gradle swallows unless asked. Print
+          # them from the XML so the run reports what it measured instead of
+          # only whether it passed.
+          for f in app/build/test-results/testDebugUnitTest/*.xml; do
+            echo "== $f"
+            grep -a -o "DIAG[^<]*" "$f" || true
+            grep -a -o "PERF-[^<]*" "$f" | head -40 || true
+          done
           exit $rc
 
   # Debug APK on the runner. Dispatch only, and only when apk=1, so it never
