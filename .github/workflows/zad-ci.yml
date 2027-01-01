@@ -17,10 +17,6 @@ name: zad-ci
 on:
   workflow_dispatch:
     inputs:
-      filters:
-        description: "Comma-separated test class filters; empty = the whole matrix."
-        required: false
-        default: ""
       apk:
         description: "1 = build a debug APK and upload it as an artifact. Nothing else runs."
         required: false
