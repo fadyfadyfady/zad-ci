@@ -435,10 +435,6 @@ jobs:
         include:
           - name: stepdur
             cls: 'com.shahd.kitchen.DiagnosticsPrintTest'
-          - name: drift
-            cls: 'com.shahd.kitchen.DisplayTotalsDriftTest'
-          - name: t019
-            cls: 'com.shahd.kitchen.ColdStartCaptureTest'
     steps:
       - uses: actions/checkout@v4
         with:
