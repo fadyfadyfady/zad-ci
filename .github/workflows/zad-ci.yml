@@ -54,7 +54,11 @@ jobs:
   tests:
     if: inputs.diagnose != '1' && inputs.apk != '1' && inputs.retest != '1' && inputs.screens != '1'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 2027-01-01: was 20. Measured: every cancelled job in run 53101655579
+    # ran exactly 1,215 s and was killed mid-test, so the heavy Integration*
+    # render classes never reached a verdict — 44 of 101 classes have never
+    # been scored in any run. 45 minutes lets them finish; public repo, free.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
