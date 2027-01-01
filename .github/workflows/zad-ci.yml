@@ -49,9 +49,46 @@ env:
   PRIVATE_REPO: fadyfadyfady/Kitchen
 
 jobs:
+  # Compile gate inside the matrix (2027-01-01): a compile error must cost one
+  # job, not the whole matrix. Every other job needs this one, so a tree that
+  # does not compile skips the rest instead of launching ninety jobs into it.
+  # Standalone .github/workflows/compile-gate.yml stays for the fast answer on a
+  # single SHA; this job is the one that makes poisoning impossible.
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.PRIVATE_REPO }}
+          ssh-key: ${{ secrets.ZAD_DEPLOY_KEY }}
+          persist-credentials: false
+      - name: Name the tree
+        run: |
+          echo "COMPILE GATE sha=$(git rev-parse HEAD)"
+          git log -1 --format='COMPILE GATE commit %h %s'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: zad-compile-v1
+          restore-keys: |
+            zad-compile-
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compile main and unit-test sources
+        run: |
+          START=$(date +%s)
+          ./gradlew :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --console=plain --stacktrace
+          echo "COMPILE GATE GREEN elapsed=$(($(date +%s)-START))s sha=$(git rev-parse HEAD)"
   # One job per three test classes. fail-fast stays false so one broken class
   # never hides the other 157.
   tests:
+    needs: compile
     if: inputs.diagnose != '1' && inputs.apk != '1' && inputs.retest != '1' && inputs.screens != '1'
     runs-on: ubuntu-latest
     # 2027-01-01: was 20. Measured: every cancelled job in run 53101655579
@@ -434,6 +471,7 @@ jobs:
   # single fork. A timeout and a real assertion failure look the same in a log;
   # this tells them apart on the same tree.
   retest:
+    needs: compile
     if: inputs.retest == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -511,6 +549,7 @@ jobs:
   # docs/design-renders. A failing assertion does not stop the shots that came
   # before it, so the job runs them with || true and uploads whatever it has.
   screens:
+    needs: compile
     if: inputs.screens == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -566,6 +605,7 @@ jobs:
 
   # Diagnostic dispatch: is Gradle alive, and what does one class cost?
   diagnose:
+    needs: compile
     if: inputs.diagnose == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -606,6 +646,7 @@ jobs:
   # competes with the tests. The artifact carries the private repository's commit
   # so an APK can always be traced to the tree it came from.
   build-apk:
+    needs: compile
     if: inputs.diagnose != '1' && inputs.apk == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -684,3 +725,4 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+
