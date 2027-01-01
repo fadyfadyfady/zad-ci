@@ -437,6 +437,8 @@ jobs:
             cls: 'com.shahd.kitchen.DiagnosticsPrintTest'
           - name: drift
             cls: 'com.shahd.kitchen.DisplayTotalsDriftTest'
+          - name: t035
+            cls: 'com.shahd.kitchen.Features35RenderTest'
     steps:
       - uses: actions/checkout@v4
         with:
