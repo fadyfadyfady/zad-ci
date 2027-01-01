@@ -1,0 +1,684 @@
+name: zad-heavy
+
+# The heavy half of the ZAD suite, on its own.
+#
+# Why it exists (owner decision 2027-01-01, after run 53168486757): 13
+# Integration*DisplayRenderTest classes ran out of the 45-minute job budget in
+# the main matrix and were cancelled, so 13 classes have never had a verdict.
+# Measured in that run: job t079 (Integration38) spent ~9 minutes compiling and
+# 36 minutes in the test task, and reached 80 of its 800 register entries — 27
+# seconds per recipe under 20 concurrent jobs.
+#
+# So this workflow runs ONE TEST METHOD per job, with a lower parallelism than
+# the main matrix, and keeps the 45-minute timeout. Splitting per method is what
+# makes the timeout independent of how big the library grows: a job's work is
+# one batch of ~40 recipes, not a whole class.
+#
+# Manual dispatch only, like the main workflow: no push trigger, no schedule, so
+# a fork cannot start it. The private repository's push trigger stays off.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch or commit in the private repository to test."
+        required: false
+        default: "main"
+      max_parallel:
+        description: "How many batch jobs run at once. Lower is faster per job, slower overall."
+        required: false
+        default: "6"
+
+permissions:
+  contents: read
+
+env:
+  PRIVATE_REPO: fadyfadyfady/Kitchen
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.gate.outputs.sha }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.PRIVATE_REPO }}
+          ref: ${{ inputs.ref }}
+          ssh-key: ${{ secrets.ZAD_DEPLOY_KEY }}
+          persist-credentials: false
+      - name: Name the tree
+        id: gate
+        run: |
+          SHA=$(git rev-parse HEAD)
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "HEAVY COMPILE GATE sha=$SHA"
+          git log -1 --format='HEAVY COMPILE GATE commit %h %s'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: zad-compile-v1
+          restore-keys: |
+            zad-compile-
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compile main and unit-test sources
+        run: |
+          START=$(date +%s)
+          ./gradlew :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --console=plain --stacktrace
+          echo "HEAVY COMPILE GATE GREEN elapsed=$(($(date +%s)-START))s sha=$(git rev-parse HEAD)"
+
+  heavy:
+    needs: compile
+    runs-on: ubuntu-latest
+    # 2027-01-01: unchanged from the main matrix. The point of one method per job
+    # is that this number no longer has to grow with the library.
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.max_parallel) }}
+      matrix:
+        include:
+          - name: i8-smoke
+            cls: 'com.shahd.kitchen.Integration8DisplayRenderTest'
+            method: 'smoke'
+          - name: i8-b01
+            cls: 'com.shahd.kitchen.Integration8DisplayRenderTest'
+            method: 'b01'
+          - name: i8-b02
+            cls: 'com.shahd.kitchen.Integration8DisplayRenderTest'
+            method: 'b02'
+          - name: i8-b03
+            cls: 'com.shahd.kitchen.Integration8DisplayRenderTest'
+            method: 'b03'
+          - name: i8-b04
+            cls: 'com.shahd.kitchen.Integration8DisplayRenderTest'
+            method: 'b04'
+          - name: i8-b05
+            cls: 'com.shahd.kitchen.Integration8DisplayRenderTest'
+            method: 'b05'
+          - name: i8-b06
+            cls: 'com.shahd.kitchen.Integration8DisplayRenderTest'
+            method: 'b06'
+          - name: i8-b07
+            cls: 'com.shahd.kitchen.Integration8DisplayRenderTest'
+            method: 'b07'
+          - name: i8-b08
+            cls: 'com.shahd.kitchen.Integration8DisplayRenderTest'
+            method: 'b08'
+          - name: i9-smoke
+            cls: 'com.shahd.kitchen.Integration9DisplayRenderTest'
+            method: 'smoke'
+          - name: i9-b01
+            cls: 'com.shahd.kitchen.Integration9DisplayRenderTest'
+            method: 'b01'
+          - name: i9-b02
+            cls: 'com.shahd.kitchen.Integration9DisplayRenderTest'
+            method: 'b02'
+          - name: i9-b03
+            cls: 'com.shahd.kitchen.Integration9DisplayRenderTest'
+            method: 'b03'
+          - name: i9-b04
+            cls: 'com.shahd.kitchen.Integration9DisplayRenderTest'
+            method: 'b04'
+          - name: i9-b05
+            cls: 'com.shahd.kitchen.Integration9DisplayRenderTest'
+            method: 'b05'
+          - name: i9-b06
+            cls: 'com.shahd.kitchen.Integration9DisplayRenderTest'
+            method: 'b06'
+          - name: i9-b07
+            cls: 'com.shahd.kitchen.Integration9DisplayRenderTest'
+            method: 'b07'
+          - name: i9-b08
+            cls: 'com.shahd.kitchen.Integration9DisplayRenderTest'
+            method: 'b08'
+          - name: i9-b09
+            cls: 'com.shahd.kitchen.Integration9DisplayRenderTest'
+            method: 'b09'
+          - name: i9-b10
+            cls: 'com.shahd.kitchen.Integration9DisplayRenderTest'
+            method: 'b10'
+          - name: i9-b11
+            cls: 'com.shahd.kitchen.Integration9DisplayRenderTest'
+            method: 'b11'
+          - name: i9-b12
+            cls: 'com.shahd.kitchen.Integration9DisplayRenderTest'
+            method: 'b12'
+          - name: i9-b13
+            cls: 'com.shahd.kitchen.Integration9DisplayRenderTest'
+            method: 'b13'
+          - name: i38-smoke
+            cls: 'com.shahd.kitchen.Integration38DisplayRenderTest'
+            method: 'smoke'
+          - name: i38-b01
+            cls: 'com.shahd.kitchen.Integration38DisplayRenderTest'
+            method: 'b01'
+          - name: i38-b02
+            cls: 'com.shahd.kitchen.Integration38DisplayRenderTest'
+            method: 'b02'
+          - name: i38-b03
+            cls: 'com.shahd.kitchen.Integration38DisplayRenderTest'
+            method: 'b03'
+          - name: i38-b04
+            cls: 'com.shahd.kitchen.Integration38DisplayRenderTest'
+            method: 'b04'
+          - name: i38-b05
+            cls: 'com.shahd.kitchen.Integration38DisplayRenderTest'
+            method: 'b05'
+          - name: i38-b06
+            cls: 'com.shahd.kitchen.Integration38DisplayRenderTest'
+            method: 'b06'
+          - name: i38-b07
+            cls: 'com.shahd.kitchen.Integration38DisplayRenderTest'
+            method: 'b07'
+          - name: i38-b08
+            cls: 'com.shahd.kitchen.Integration38DisplayRenderTest'
+            method: 'b08'
+          - name: i38-b09
+            cls: 'com.shahd.kitchen.Integration38DisplayRenderTest'
+            method: 'b09'
+          - name: i38-b10
+            cls: 'com.shahd.kitchen.Integration38DisplayRenderTest'
+            method: 'b10'
+          - name: i38-b11
+            cls: 'com.shahd.kitchen.Integration38DisplayRenderTest'
+            method: 'b11'
+          - name: i38-b12
+            cls: 'com.shahd.kitchen.Integration38DisplayRenderTest'
+            method: 'b12'
+          - name: i38-b13
+            cls: 'com.shahd.kitchen.Integration38DisplayRenderTest'
+            method: 'b13'
+          - name: i38-b14
+            cls: 'com.shahd.kitchen.Integration38DisplayRenderTest'
+            method: 'b14'
+          - name: i38-b15
+            cls: 'com.shahd.kitchen.Integration38DisplayRenderTest'
+            method: 'b15'
+          - name: i38-b16
+            cls: 'com.shahd.kitchen.Integration38DisplayRenderTest'
+            method: 'b16'
+          - name: i38-b17
+            cls: 'com.shahd.kitchen.Integration38DisplayRenderTest'
+            method: 'b17'
+          - name: i38-b18
+            cls: 'com.shahd.kitchen.Integration38DisplayRenderTest'
+            method: 'b18'
+          - name: i38-b19
+            cls: 'com.shahd.kitchen.Integration38DisplayRenderTest'
+            method: 'b19'
+          - name: i40-smoke
+            cls: 'com.shahd.kitchen.Integration40DisplayRenderTest'
+            method: 'smoke'
+          - name: i40-b01
+            cls: 'com.shahd.kitchen.Integration40DisplayRenderTest'
+            method: 'b01'
+          - name: i40-b02
+            cls: 'com.shahd.kitchen.Integration40DisplayRenderTest'
+            method: 'b02'
+          - name: i40-b03
+            cls: 'com.shahd.kitchen.Integration40DisplayRenderTest'
+            method: 'b03'
+          - name: i40-b04
+            cls: 'com.shahd.kitchen.Integration40DisplayRenderTest'
+            method: 'b04'
+          - name: i40-b05
+            cls: 'com.shahd.kitchen.Integration40DisplayRenderTest'
+            method: 'b05'
+          - name: i40-b06
+            cls: 'com.shahd.kitchen.Integration40DisplayRenderTest'
+            method: 'b06'
+          - name: i40-b07
+            cls: 'com.shahd.kitchen.Integration40DisplayRenderTest'
+            method: 'b07'
+          - name: i40-b08
+            cls: 'com.shahd.kitchen.Integration40DisplayRenderTest'
+            method: 'b08'
+          - name: i40-b09
+            cls: 'com.shahd.kitchen.Integration40DisplayRenderTest'
+            method: 'b09'
+          - name: i40-b10
+            cls: 'com.shahd.kitchen.Integration40DisplayRenderTest'
+            method: 'b10'
+          - name: i40-b11
+            cls: 'com.shahd.kitchen.Integration40DisplayRenderTest'
+            method: 'b11'
+          - name: i40-b12
+            cls: 'com.shahd.kitchen.Integration40DisplayRenderTest'
+            method: 'b12'
+          - name: i40-b13
+            cls: 'com.shahd.kitchen.Integration40DisplayRenderTest'
+            method: 'b13'
+          - name: i47-smoke
+            cls: 'com.shahd.kitchen.Integration47DisplayRenderTest'
+            method: 'smoke'
+          - name: i47-b01
+            cls: 'com.shahd.kitchen.Integration47DisplayRenderTest'
+            method: 'b01'
+          - name: i47-b02
+            cls: 'com.shahd.kitchen.Integration47DisplayRenderTest'
+            method: 'b02'
+          - name: i47-b03
+            cls: 'com.shahd.kitchen.Integration47DisplayRenderTest'
+            method: 'b03'
+          - name: i47-b04
+            cls: 'com.shahd.kitchen.Integration47DisplayRenderTest'
+            method: 'b04'
+          - name: i47-b05
+            cls: 'com.shahd.kitchen.Integration47DisplayRenderTest'
+            method: 'b05'
+          - name: i47-b06
+            cls: 'com.shahd.kitchen.Integration47DisplayRenderTest'
+            method: 'b06'
+          - name: i47-b07
+            cls: 'com.shahd.kitchen.Integration47DisplayRenderTest'
+            method: 'b07'
+          - name: i47-b08
+            cls: 'com.shahd.kitchen.Integration47DisplayRenderTest'
+            method: 'b08'
+          - name: i48-smoke
+            cls: 'com.shahd.kitchen.Integration48DisplayRenderTest'
+            method: 'smoke'
+          - name: i48-b01
+            cls: 'com.shahd.kitchen.Integration48DisplayRenderTest'
+            method: 'b01'
+          - name: i48-b02
+            cls: 'com.shahd.kitchen.Integration48DisplayRenderTest'
+            method: 'b02'
+          - name: i48-b03
+            cls: 'com.shahd.kitchen.Integration48DisplayRenderTest'
+            method: 'b03'
+          - name: i48-b04
+            cls: 'com.shahd.kitchen.Integration48DisplayRenderTest'
+            method: 'b04'
+          - name: i48-b05
+            cls: 'com.shahd.kitchen.Integration48DisplayRenderTest'
+            method: 'b05'
+          - name: i48-b06
+            cls: 'com.shahd.kitchen.Integration48DisplayRenderTest'
+            method: 'b06'
+          - name: i48-b07
+            cls: 'com.shahd.kitchen.Integration48DisplayRenderTest'
+            method: 'b07'
+          - name: i48-b08
+            cls: 'com.shahd.kitchen.Integration48DisplayRenderTest'
+            method: 'b08'
+          - name: i48-b09
+            cls: 'com.shahd.kitchen.Integration48DisplayRenderTest'
+            method: 'b09'
+          - name: i49-smoke
+            cls: 'com.shahd.kitchen.Integration49DisplayRenderTest'
+            method: 'smoke'
+          - name: i49-b01
+            cls: 'com.shahd.kitchen.Integration49DisplayRenderTest'
+            method: 'b01'
+          - name: i49-b02
+            cls: 'com.shahd.kitchen.Integration49DisplayRenderTest'
+            method: 'b02'
+          - name: i49-b03
+            cls: 'com.shahd.kitchen.Integration49DisplayRenderTest'
+            method: 'b03'
+          - name: i49-b04
+            cls: 'com.shahd.kitchen.Integration49DisplayRenderTest'
+            method: 'b04'
+          - name: i49-b05
+            cls: 'com.shahd.kitchen.Integration49DisplayRenderTest'
+            method: 'b05'
+          - name: i49-b06
+            cls: 'com.shahd.kitchen.Integration49DisplayRenderTest'
+            method: 'b06'
+          - name: i49-b07
+            cls: 'com.shahd.kitchen.Integration49DisplayRenderTest'
+            method: 'b07'
+          - name: i49-b08
+            cls: 'com.shahd.kitchen.Integration49DisplayRenderTest'
+            method: 'b08'
+          - name: i49-b09
+            cls: 'com.shahd.kitchen.Integration49DisplayRenderTest'
+            method: 'b09'
+          - name: i50-smoke
+            cls: 'com.shahd.kitchen.Integration50DisplayRenderTest'
+            method: 'smoke'
+          - name: i50-b01
+            cls: 'com.shahd.kitchen.Integration50DisplayRenderTest'
+            method: 'b01'
+          - name: i50-b02
+            cls: 'com.shahd.kitchen.Integration50DisplayRenderTest'
+            method: 'b02'
+          - name: i50-b03
+            cls: 'com.shahd.kitchen.Integration50DisplayRenderTest'
+            method: 'b03'
+          - name: i50-b04
+            cls: 'com.shahd.kitchen.Integration50DisplayRenderTest'
+            method: 'b04'
+          - name: i50-b05
+            cls: 'com.shahd.kitchen.Integration50DisplayRenderTest'
+            method: 'b05'
+          - name: i50-b06
+            cls: 'com.shahd.kitchen.Integration50DisplayRenderTest'
+            method: 'b06'
+          - name: i50-b07
+            cls: 'com.shahd.kitchen.Integration50DisplayRenderTest'
+            method: 'b07'
+          - name: i50-b08
+            cls: 'com.shahd.kitchen.Integration50DisplayRenderTest'
+            method: 'b08'
+          - name: i57-smoke
+            cls: 'com.shahd.kitchen.Integration57DisplayRenderTest'
+            method: 'smoke'
+          - name: i57-b01
+            cls: 'com.shahd.kitchen.Integration57DisplayRenderTest'
+            method: 'b01'
+          - name: i57-b02
+            cls: 'com.shahd.kitchen.Integration57DisplayRenderTest'
+            method: 'b02'
+          - name: i57-b03
+            cls: 'com.shahd.kitchen.Integration57DisplayRenderTest'
+            method: 'b03'
+          - name: i57-b04
+            cls: 'com.shahd.kitchen.Integration57DisplayRenderTest'
+            method: 'b04'
+          - name: i57-b05
+            cls: 'com.shahd.kitchen.Integration57DisplayRenderTest'
+            method: 'b05'
+          - name: i57-b06
+            cls: 'com.shahd.kitchen.Integration57DisplayRenderTest'
+            method: 'b06'
+          - name: i57-b07
+            cls: 'com.shahd.kitchen.Integration57DisplayRenderTest'
+            method: 'b07'
+          - name: i57-b08
+            cls: 'com.shahd.kitchen.Integration57DisplayRenderTest'
+            method: 'b08'
+          - name: i57-b09
+            cls: 'com.shahd.kitchen.Integration57DisplayRenderTest'
+            method: 'b09'
+          - name: i57-b10
+            cls: 'com.shahd.kitchen.Integration57DisplayRenderTest'
+            method: 'b10'
+          - name: i57-b11
+            cls: 'com.shahd.kitchen.Integration57DisplayRenderTest'
+            method: 'b11'
+          - name: i57-b12
+            cls: 'com.shahd.kitchen.Integration57DisplayRenderTest'
+            method: 'b12'
+          - name: i57-b13
+            cls: 'com.shahd.kitchen.Integration57DisplayRenderTest'
+            method: 'b13'
+          - name: i57-b14
+            cls: 'com.shahd.kitchen.Integration57DisplayRenderTest'
+            method: 'b14'
+          - name: i58-smoke
+            cls: 'com.shahd.kitchen.Integration58DisplayRenderTest'
+            method: 'smoke'
+          - name: i58-b01
+            cls: 'com.shahd.kitchen.Integration58DisplayRenderTest'
+            method: 'b01'
+          - name: i58-b02
+            cls: 'com.shahd.kitchen.Integration58DisplayRenderTest'
+            method: 'b02'
+          - name: i58-b03
+            cls: 'com.shahd.kitchen.Integration58DisplayRenderTest'
+            method: 'b03'
+          - name: i58-b04
+            cls: 'com.shahd.kitchen.Integration58DisplayRenderTest'
+            method: 'b04'
+          - name: i58-b05
+            cls: 'com.shahd.kitchen.Integration58DisplayRenderTest'
+            method: 'b05'
+          - name: i58-b06
+            cls: 'com.shahd.kitchen.Integration58DisplayRenderTest'
+            method: 'b06'
+          - name: i58-b07
+            cls: 'com.shahd.kitchen.Integration58DisplayRenderTest'
+            method: 'b07'
+          - name: i58-b08
+            cls: 'com.shahd.kitchen.Integration58DisplayRenderTest'
+            method: 'b08'
+          - name: i58-b09
+            cls: 'com.shahd.kitchen.Integration58DisplayRenderTest'
+            method: 'b09'
+          - name: i58-b10
+            cls: 'com.shahd.kitchen.Integration58DisplayRenderTest'
+            method: 'b10'
+          - name: i58-b11
+            cls: 'com.shahd.kitchen.Integration58DisplayRenderTest'
+            method: 'b11'
+          - name: i58-b12
+            cls: 'com.shahd.kitchen.Integration58DisplayRenderTest'
+            method: 'b12'
+          - name: i58-b13
+            cls: 'com.shahd.kitchen.Integration58DisplayRenderTest'
+            method: 'b13'
+          - name: i58-b14
+            cls: 'com.shahd.kitchen.Integration58DisplayRenderTest'
+            method: 'b14'
+          - name: i59-smoke
+            cls: 'com.shahd.kitchen.Integration59DisplayRenderTest'
+            method: 'smoke'
+          - name: i59-b01
+            cls: 'com.shahd.kitchen.Integration59DisplayRenderTest'
+            method: 'b01'
+          - name: i59-b02
+            cls: 'com.shahd.kitchen.Integration59DisplayRenderTest'
+            method: 'b02'
+          - name: i59-b03
+            cls: 'com.shahd.kitchen.Integration59DisplayRenderTest'
+            method: 'b03'
+          - name: i59-b04
+            cls: 'com.shahd.kitchen.Integration59DisplayRenderTest'
+            method: 'b04'
+          - name: i59-b05
+            cls: 'com.shahd.kitchen.Integration59DisplayRenderTest'
+            method: 'b05'
+          - name: i59-b06
+            cls: 'com.shahd.kitchen.Integration59DisplayRenderTest'
+            method: 'b06'
+          - name: i59-b07
+            cls: 'com.shahd.kitchen.Integration59DisplayRenderTest'
+            method: 'b07'
+          - name: i59-b08
+            cls: 'com.shahd.kitchen.Integration59DisplayRenderTest'
+            method: 'b08'
+          - name: i59-b09
+            cls: 'com.shahd.kitchen.Integration59DisplayRenderTest'
+            method: 'b09'
+          - name: i59-b10
+            cls: 'com.shahd.kitchen.Integration59DisplayRenderTest'
+            method: 'b10'
+          - name: i59-b11
+            cls: 'com.shahd.kitchen.Integration59DisplayRenderTest'
+            method: 'b11'
+          - name: i59-b12
+            cls: 'com.shahd.kitchen.Integration59DisplayRenderTest'
+            method: 'b12'
+          - name: i59-b13
+            cls: 'com.shahd.kitchen.Integration59DisplayRenderTest'
+            method: 'b13'
+          - name: i59-b14
+            cls: 'com.shahd.kitchen.Integration59DisplayRenderTest'
+            method: 'b14'
+          - name: i60-smoke
+            cls: 'com.shahd.kitchen.Integration60DisplayRenderTest'
+            method: 'smoke'
+          - name: i60-b01
+            cls: 'com.shahd.kitchen.Integration60DisplayRenderTest'
+            method: 'b01'
+          - name: i60-b02
+            cls: 'com.shahd.kitchen.Integration60DisplayRenderTest'
+            method: 'b02'
+          - name: i60-b03
+            cls: 'com.shahd.kitchen.Integration60DisplayRenderTest'
+            method: 'b03'
+          - name: i60-b04
+            cls: 'com.shahd.kitchen.Integration60DisplayRenderTest'
+            method: 'b04'
+          - name: i60-b05
+            cls: 'com.shahd.kitchen.Integration60DisplayRenderTest'
+            method: 'b05'
+          - name: i60-b06
+            cls: 'com.shahd.kitchen.Integration60DisplayRenderTest'
+            method: 'b06'
+          - name: i60-b07
+            cls: 'com.shahd.kitchen.Integration60DisplayRenderTest'
+            method: 'b07'
+          - name: i60-b08
+            cls: 'com.shahd.kitchen.Integration60DisplayRenderTest'
+            method: 'b08'
+          - name: i60-b09
+            cls: 'com.shahd.kitchen.Integration60DisplayRenderTest'
+            method: 'b09'
+          - name: i60-b10
+            cls: 'com.shahd.kitchen.Integration60DisplayRenderTest'
+            method: 'b10'
+          - name: i60-b11
+            cls: 'com.shahd.kitchen.Integration60DisplayRenderTest'
+            method: 'b11'
+          - name: i60-b12
+            cls: 'com.shahd.kitchen.Integration60DisplayRenderTest'
+            method: 'b12'
+          - name: i60-b13
+            cls: 'com.shahd.kitchen.Integration60DisplayRenderTest'
+            method: 'b13'
+          - name: i60-b14
+            cls: 'com.shahd.kitchen.Integration60DisplayRenderTest'
+            method: 'b14'
+          - name: i60-b15
+            cls: 'com.shahd.kitchen.Integration60DisplayRenderTest'
+            method: 'b15'
+          - name: i61-smoke
+            cls: 'com.shahd.kitchen.Integration61DisplayRenderTest'
+            method: 'smoke'
+          - name: i61-b01
+            cls: 'com.shahd.kitchen.Integration61DisplayRenderTest'
+            method: 'b01'
+          - name: i61-b02
+            cls: 'com.shahd.kitchen.Integration61DisplayRenderTest'
+            method: 'b02'
+          - name: i61-b03
+            cls: 'com.shahd.kitchen.Integration61DisplayRenderTest'
+            method: 'b03'
+          - name: i61-b04
+            cls: 'com.shahd.kitchen.Integration61DisplayRenderTest'
+            method: 'b04'
+          - name: i61-b05
+            cls: 'com.shahd.kitchen.Integration61DisplayRenderTest'
+            method: 'b05'
+          - name: i61-b06
+            cls: 'com.shahd.kitchen.Integration61DisplayRenderTest'
+            method: 'b06'
+          - name: i61-b07
+            cls: 'com.shahd.kitchen.Integration61DisplayRenderTest'
+            method: 'b07'
+          - name: i61-b08
+            cls: 'com.shahd.kitchen.Integration61DisplayRenderTest'
+            method: 'b08'
+          - name: i61-b09
+            cls: 'com.shahd.kitchen.Integration61DisplayRenderTest'
+            method: 'b09'
+          - name: i61-b10
+            cls: 'com.shahd.kitchen.Integration61DisplayRenderTest'
+            method: 'b10'
+          - name: i61-b11
+            cls: 'com.shahd.kitchen.Integration61DisplayRenderTest'
+            method: 'b11'
+          - name: i61-b12
+            cls: 'com.shahd.kitchen.Integration61DisplayRenderTest'
+            method: 'b12'
+          - name: i61-b13
+            cls: 'com.shahd.kitchen.Integration61DisplayRenderTest'
+            method: 'b13'
+          - name: i61-b14
+            cls: 'com.shahd.kitchen.Integration61DisplayRenderTest'
+            method: 'b14'
+          - name: i61-b15
+            cls: 'com.shahd.kitchen.Integration61DisplayRenderTest'
+            method: 'b15'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.PRIVATE_REPO }}
+          ref: ${{ needs.compile.outputs.sha }}
+          ssh-key: ${{ secrets.ZAD_DEPLOY_KEY }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: zad-gradle-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/build.gradle.kts', 'settings.gradle.kts', 'build.gradle.kts') }}
+          restore-keys: |
+            zad-gradle-
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Cache Robolectric's android-all jar
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-android-all-instrumented-14-10818077-i4
+          restore-keys: |
+            robolectric-android-all-instrumented-
+      - name: Prefetch the android-all jar (retried, never fails the job)
+        run: |
+          D="$HOME/.m2/repository/org/robolectric/android-all-instrumented/14-robolectric-10818077-i4"
+          F="$D/android-all-instrumented-14-robolectric-10818077-i4.jar"
+          mkdir -p "$D"
+          if [ -s "$F" ]; then echo "already present: $(stat -c%s "$F") bytes"; exit 0; fi
+          URL="https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/14-robolectric-10818077-i4/android-all-instrumented-14-robolectric-10818077-i4.jar"
+          for i in 1 2 3 4 5; do
+            if curl -fsSL --retry 3 --max-time 300 -o "$F.part" "$URL"; then
+              mv "$F.part" "$F"
+              echo "fetched $(stat -c%s "$F") bytes on attempt $i"
+              exit 0
+            fi
+            echo "attempt $i failed, sleeping 10s"
+            sleep 10
+          done
+          echo "could not prefetch; the test resolver will try on its own"
+          exit 0
+      - name: Run one batch
+        env:
+          FILTER: ${{ matrix.cls }}.${{ matrix.method }}
+        run: |
+          START=$(date +%s)
+          set +e
+          ./gradlew :app:testDebugUnitTest --tests "$FILTER" --console=plain --stacktrace
+          rc=$?
+          echo "batch ${{ matrix.name }} filter=$FILTER exit=$rc elapsed=$(($(date +%s)-START))s"
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          rows = []
+          for f in sorted(glob.glob("**/build/test-results/**/*.xml", recursive=True)):
+              try:
+                  r = ET.parse(f).getroot()
+              except Exception:
+                  continue
+              rows.append((r.get("name", "?"), int(r.get("tests", 0)),
+                           int(r.get("failures", 0)) + int(r.get("errors", 0)),
+                           int(r.get("skipped", 0))))
+          for name, t, b, s in rows:
+              print(("FAIL " if b else "ok   ") + name + " tests=" + str(t) + " failed=" + str(b) + " skipped=" + str(s))
+          print("HEAVY TOTAL classes=" + str(len(rows)) + " tests=" + str(sum(r[1] for r in rows)) +
+                " failed=" + str(sum(r[2] for r in rows)))
+          PY
+          exit $rc
+      - name: Keep the JUnit XML and anything the class wrote
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: heavy-${{ matrix.name }}
+          path: |
+            app/build/test-results/testDebugUnitTest/*.xml
+            hidden_files/integration*/**/*.tsv
+            hidden_files/integration*/**/*.done
+          if-no-files-found: ignore
+          retention-days: 14
