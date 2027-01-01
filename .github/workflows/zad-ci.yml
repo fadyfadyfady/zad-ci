@@ -675,6 +675,38 @@ jobs:
             cls: 'com.shahd.kitchen.Integration10DisplayRenderTest.b03'
           - name: int10-b04
             cls: 'com.shahd.kitchen.Integration10DisplayRenderTest.b04'
+          # 2027-01-02: the 14 classes that hit the 45-minute cap in run
+          # 53189056467. They run here, one class per job with the 70-minute
+          # diagnostic timeout, so each one gets a verdict and a duration now
+          # that the per-emission double mapping is gone.
+          - name: int8
+            cls: 'com.shahd.kitchen.Integration8DisplayRenderTest'
+          - name: int9
+            cls: 'com.shahd.kitchen.Integration9DisplayRenderTest'
+          - name: int38
+            cls: 'com.shahd.kitchen.Integration38DisplayRenderTest'
+          - name: int40
+            cls: 'com.shahd.kitchen.Integration40DisplayRenderTest'
+          - name: int47
+            cls: 'com.shahd.kitchen.Integration47DisplayRenderTest'
+          - name: int48
+            cls: 'com.shahd.kitchen.Integration48DisplayRenderTest'
+          - name: int49
+            cls: 'com.shahd.kitchen.Integration49DisplayRenderTest'
+          - name: int50
+            cls: 'com.shahd.kitchen.Integration50DisplayRenderTest'
+          - name: int57
+            cls: 'com.shahd.kitchen.Integration57DisplayRenderTest'
+          - name: int58
+            cls: 'com.shahd.kitchen.Integration58DisplayRenderTest'
+          - name: int59
+            cls: 'com.shahd.kitchen.Integration59DisplayRenderTest'
+          - name: int60
+            cls: 'com.shahd.kitchen.Integration60DisplayRenderTest'
+          - name: int61
+            cls: 'com.shahd.kitchen.Integration61DisplayRenderTest'
+          - name: widened
+            cls: 'com.shahd.kitchen.WidenedDisplayRenderTest'
     steps:
       - uses: actions/checkout@v4
         with:
