@@ -26,7 +26,7 @@ on:
       max_parallel:
         description: "How many batch jobs run at once. Lower is faster per job, slower overall."
         required: false
-        default: "6"
+        default: "10"
 
 permissions:
   contents: read
@@ -70,7 +70,7 @@ jobs:
       - name: Compile main and unit-test sources
         run: |
           START=$(date +%s)
-          ./gradlew :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --console=plain --stacktrace
+          ./gradlew :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --build-cache --console=plain --stacktrace
           echo "HEAVY COMPILE GATE GREEN elapsed=$(($(date +%s)-START))s sha=$(git rev-parse HEAD)"
 
   heavy:
@@ -78,6 +78,18 @@ jobs:
     runs-on: ubuntu-latest
     # 2027-01-01: unchanged from the main matrix. The point of one method per job
     # is that this number no longer has to grow with the library.
+    #
+    # Compile cost, measured in run 53168486757: every matrix job spends ~9
+    # minutes compiling before its test task starts, 172 times over. Sharing the
+    # compiled output as an artifact was considered and rejected: the Gradle
+    # test task's up-to-date state lives in the project's .gradle directory, not
+    # in build/, so a job that only downloads build/ re-runs the compile tasks
+    # anyway — it would look like it worked and change nothing. What does work
+    # is the Gradle build cache: --build-cache is enabled below, so a job that
+    # starts after another has compiled the same inputs reuses the outputs
+    # instead of recompiling them. The saving is real but not uniform, so the
+    # first run of this workflow measures it (the job prints elapsed=<n>s) and
+    # the number is reported rather than assumed.
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -651,7 +663,7 @@ jobs:
         run: |
           START=$(date +%s)
           set +e
-          ./gradlew :app:testDebugUnitTest --tests "$FILTER" --console=plain --stacktrace
+          ./gradlew :app:testDebugUnitTest --tests "$FILTER" --build-cache --console=plain --stacktrace
           rc=$?
           echo "batch ${{ matrix.name }} filter=$FILTER exit=$rc elapsed=$(($(date +%s)-START))s"
           python3 - <<'PY'
