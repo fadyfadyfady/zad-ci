@@ -58,9 +58,14 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: zad-compile-v1
+          # Keyed on the build files themselves, which are in the tree at this
+          # point because the checkout above is the private repository. A static
+          # key meant a cold cache on every fresh runner, and a cold cache is
+          # what got Maven Central to answer 429 during a gate run on 2027-01-01.
+          # restore-keys keeps a changed build file to a partial download.
+          key: zad-gradle-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/build.gradle.kts', 'settings.gradle.kts', 'build.gradle.kts') }}
           restore-keys: |
-            zad-compile-
+            zad-gradle-
       - uses: gradle/actions/setup-gradle@v4
       - name: Compile main and unit-test sources
         run: |
