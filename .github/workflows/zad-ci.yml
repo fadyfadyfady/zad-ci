@@ -863,6 +863,34 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+      # 2027-01-02: this job was the only test job without the Robolectric
+      # android-all cache and prefetch. Run 53282376225 hung for 40 minutes,
+      # never printed Gradle's test-task line, produced no XML and no PNGs, and
+      # the JVM was killed at the job timeout. Same fix the matrix already has.
+      - name: Cache Robolectric's android-all jar
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-android-all-instrumented-14-10818077-i4
+          restore-keys: |
+            robolectric-android-all-instrumented-
+      - name: Prefetch the android-all jar (retried, never fails the job)
+        run: |
+          D="$HOME/.m2/repository/org/robolectric/android-all-instrumented/14-robolectric-10818077-i4"
+          F="$D/android-all-instrumented-14-robolectric-10818077-i4.jar"
+          mkdir -p "$D"
+          if [ -s "$F" ]; then echo "already present: $(stat -c%s "$F") bytes"; exit 0; fi
+          URL="https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/14-robolectric-10818077-i4/android-all-instrumented-14-robolectric-10818077-i4.jar"
+          for i in 1 2 3 4 5; do
+            if curl -fsSL --retry 3 --max-time 300 -o "$F.part" "$URL"; then
+              mv "$F.part" "$F"
+              echo "fetched $(stat -c%s "$F") bytes on attempt $i"
+              exit 0
+            fi
+            echo "attempt $i failed, sleeping 10s"
+            sleep 10
+          done
+          exit 0
       - name: Render ${{ matrix.name }}
         run: |
           mkdir -p docs/design-renders
