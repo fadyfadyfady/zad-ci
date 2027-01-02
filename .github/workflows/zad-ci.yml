@@ -964,6 +964,11 @@ jobs:
             echo "== $f"
             grep -a -o "DIAG[^<]*" "$f" || true
             grep -a -o "PERF-[^<]*" "$f" | head -40 || true
+            # 2027-01-02: a count a test prints is the reason the run exists, and
+            # these two prefixes carry the ones being asked for right now - the
+            # section counts (SECTIONCHECK) and the search pipeline (SEARCHTRACE).
+            grep -a -o "SECTIONCHECK[^<]*" "$f" || true
+            grep -a -o "SEARCHTRACE[^<]*" "$f" || true
           done
           exit $rc
 
