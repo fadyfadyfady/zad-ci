@@ -969,6 +969,24 @@ jobs:
             # section counts (SECTIONCHECK) and the search pipeline (SEARCHTRACE).
             grep -a -o "SECTIONCHECK[^<]*" "$f" || true
             grep -a -o "SEARCHTRACE[^<]*" "$f" || true
+            # 2027-01-02: a scenario failure reached this log as
+            # "AssertionError at QaScenarioPackTest.kt:382" and nothing else -
+            # the file and line, never the cause. The assertion message and the
+            # QADBG probes the test prints live in the XML, so print them here.
+            grep -a -o "QADBG[^<]*" "$f" || true
+            python3 - "$f" <<'PYX'
+            import sys, xml.etree.ElementTree as ET
+            try:
+                root = ET.parse(sys.argv[1]).getroot()
+            except Exception:
+                raise SystemExit(0)
+            for tc in root.iter("testcase"):
+                for tag in ("failure", "error"):
+                    for fl in tc.findall(tag):
+                        msg = (fl.get("message") or "") + " " + (fl.text or "")
+                        msg = " ".join(msg.split())
+                        print("FAILMSG " + tc.get("name", "?") + ": " + msg[:2000])
+            PYX
           done
           exit $rc
 
