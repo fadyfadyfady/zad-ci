@@ -900,6 +900,17 @@ jobs:
           rc2=$?
           echo "gradle --version exit=$rc1  dependencies exit=$rc2  elapsed=$(($(date +%s)-START))s"
           exit $(( rc1 != 0 ? rc1 : rc2 ))
+      # 2027-01-02 (measured on run 53229405123): compiling the app's unit-test
+      # sources took 13.5 minutes on a cold cache and ate the test step's budget,
+      # so the class never started. The TEST budget stays twenty minutes - what
+      # changes is that compilation now pays for itself in its own step. This is
+      # the job's clock, not the test's.
+      - name: Compile the unit-test sources
+        timeout-minutes: 40
+        run: |
+          START=$(date +%s)
+          ./gradlew :app:compileDebugUnitTestKotlin --console=plain
+          echo "compile-unit-tests elapsed=$(($(date +%s)-START))s"
       - name: One test class, twenty minutes
         timeout-minutes: 20
         env:
