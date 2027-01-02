@@ -926,6 +926,16 @@ jobs:
           done
           exit $rc
 
+      - name: Upload the step dump
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zad-stepdump-${{ github.run_id }}
+          path: |
+            zad-stepdump.tsv
+            app/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: warn
+
   # Debug APK on the runner. Dispatch only, and only when apk=1, so it never
   # competes with the tests. The artifact carries the private repository's commit
   # so an APK can always be traced to the tree it came from.
