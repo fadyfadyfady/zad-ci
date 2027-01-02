@@ -41,6 +41,10 @@ on:
         description: "1 = render the screenshots only: docs/design-renders/*.png."
         required: false
         default: "0"
+      release:
+        description: "1 = build the signed release APK (ADR-0016 debug keystore) and measure its size."
+        required: false
+        default: "0"
 
 permissions:
   contents: read
@@ -1073,3 +1077,76 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+
+  # 2027-01-02 (main's question): the debug APK is 352,299,057 bytes. Release is
+  # already signed - ADR-0016 uses the standard debug keystore - and its
+  # buildType has isMinifyEnabled = false, so this measures the release exactly
+  # as configured and then says how much of the file is assets/, lib/, dex and
+  # res/. A size claim without that split is a guess.
+  build-release:
+    needs: compile
+    if: inputs.release == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.PRIVATE_REPO }}
+          ref: ${{ inputs.ref || 'main' }}
+          ssh-key: ${{ secrets.ZAD_DEPLOY_KEY }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Point Gradle at the runner's SDK
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "sdk.dir=$SDK" > local.properties
+          echo "local.properties -> sdk.dir=$SDK"
+      - name: Make sure a debug keystore exists
+        run: |
+          KS="$HOME/.android/debug.keystore"
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$KS" ]; then
+            keytool -genkeypair -v -keystore "$KS" -storepass android -keypass android \
+              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          ls -l "$KS"
+      - name: Record which tree this APK comes from
+        run: |
+          echo "tree commit: $(git rev-parse --short HEAD) ($(git log -1 --format=%s))"
+      - name: assembleRelease
+        run: |
+          START=$(date +%s)
+          set +e
+          ./gradlew :app:assembleRelease --build-cache
+          rc=$?
+          echo "assembleRelease: $(($(date +%s)-START))s exit=$rc"
+          if [ $rc -ne 0 ]; then exit $rc; fi
+          ls -l app/build/outputs/apk/release/
+      - name: Checksums, size, and what the APK is made of
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          echo "apk: $APK"
+          TOTAL=$(stat -c%s "$APK")
+          echo "bytes: $TOTAL"
+          sha256sum "$APK"
+          unzip -l "$APK" > /tmp/list.txt
+          for kind in assets lib res; do
+            N=$(awk -v k="$kind/" '$4 ~ ("^" k) {s+=$1} END {print s+0}' /tmp/list.txt)
+            echo "$kind bytes: $N ($((N*100/TOTAL))%)"
+          done
+          DEX=$(awk '$4 ~ /^classes.*\.dex$/ {s+=$1} END {print s+0}' /tmp/list.txt)
+          echo "dex bytes: $DEX ($((DEX*100/TOTAL))%)"
+          echo "--- biggest asset groups ---"
+          awk '$4 ~ /^assets\// {split($4,p,"/"); s[p[1]"/"p[2]]+=$1} END {for (k in s) printf "%12d  %s\n", s[k], k}' /tmp/list.txt | sort -rn | head -10
+      - name: Upload the release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: zad-release-${{ github.run_id }}-${{ inputs.ref || 'main' }}
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 7
