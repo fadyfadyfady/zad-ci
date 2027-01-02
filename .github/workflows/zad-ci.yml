@@ -900,6 +900,51 @@ jobs:
         include:
           - name: screenrender
             cls: com.shahd.kitchen.ScreenRenderTest
+          # Screen coverage (2027-01-02): every route in ShahdNavHost.kt gets a
+          # render class in this matrix, so "which screens do we have a picture
+          # of" is answered by the artifact list, not by a remembered number.
+          - name: occasions
+            cls: com.shahd.kitchen.OccasionsRenderTest
+          - name: challenges
+            cls: com.shahd.kitchen.ChallengesRenderTest
+          - name: profile
+            cls: com.shahd.kitchen.ProfileRenderTest
+          - name: atlas
+            cls: com.shahd.kitchen.AtlasRenderTest
+          - name: mybook
+            cls: com.shahd.kitchen.MyBookRenderTest
+          - name: familybook
+            cls: com.shahd.kitchen.FamilyBookRenderTest
+          - name: journey
+            cls: com.shahd.kitchen.JourneyRenderTest
+          - name: personality
+            cls: com.shahd.kitchen.PersonalityRenderTest
+          - name: academy
+            cls: com.shahd.kitchen.AcademyRenderTest
+          - name: mood
+            cls: com.shahd.kitchen.MoodRenderTest
+          - name: search
+            cls: com.shahd.kitchen.GlobalSearchRenderTest
+          - name: scheduler
+            cls: com.shahd.kitchen.SchedulerRenderTest
+          - name: schedulertimeline
+            cls: com.shahd.kitchen.SchedulerTimelineRenderTest
+          - name: arabcuisine
+            cls: com.shahd.kitchen.ArabCuisineRenderTest
+          - name: arabrecipes
+            cls: com.shahd.kitchen.ArabDishDetailsRenderTest
+          - name: categories
+            cls: com.shahd.kitchen.JordanCategoriesRenderTest
+          - name: mealcategory
+            cls: com.shahd.kitchen.MealCategoryRenderTest
+          - name: suggestions
+            cls: com.shahd.kitchen.PlanSuggestionsRenderTest
+          - name: notifications
+            cls: com.shahd.kitchen.NotificationsRenderTest
+          - name: realscreens
+            cls: com.shahd.kitchen.RealScreensRenderTest
+          - name: features35
+            cls: com.shahd.kitchen.Features35RenderTest
     steps:
       - uses: actions/checkout@v4
         with:
