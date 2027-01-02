@@ -82,19 +82,35 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      # 2027-01-02 (owner): the dependency cache is keyed on the build files, so a
+      # dependency change gets a fresh entry instead of reusing a stale one, and a
+      # network failure in the middle of a download does not poison the key.
       - uses: actions/cache@v4
         with:
           path: |
+            ~/.gradle/caches/modules-2
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: zad-compile-v1
+          key: zad-gradle-${{ hashFiles('**/*.gradle.kts', '**/*.gradle', '**/libs.versions.toml', '**/settings.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
-            zad-compile-
+            zad-gradle-
       - uses: gradle/actions/setup-gradle@v4
       - name: Compile main and unit-test sources
         run: |
+          # One retry, and only here: a Maven Central artifact that fails to arrive
+          # is not a code failure (measured 2027-01-02: run 53237283762 died with
+          # "Could not find hilt-android-gradle-plugin-2.49.jar"). Tests are never
+          # retried - an attempt added to a failing test hides the failure.
+          retry() {
+            local n=0
+            until "$@"; do
+              n=$((n+1))
+              if [ "$n" -ge 2 ]; then echo "retry: still failing after $n attempts"; return 1; fi
+              echo "retry $n: $*"; sleep 15
+            done
+          }
           START=$(date +%s)
-          ./gradlew :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --console=plain --stacktrace
+          retry ./gradlew :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --console=plain --stacktrace
           echo "COMPILE GATE GREEN elapsed=$(($(date +%s)-START))s sha=$(git rev-parse HEAD)"
   # One job per three test classes. fail-fast stays false so one broken class
   # never hides the other 157.
@@ -908,8 +924,17 @@ jobs:
       - name: Compile the unit-test sources
         timeout-minutes: 40
         run: |
+          # One retry for a dependency download, never for the test itself.
+          retry() {
+            local n=0
+            until "$@"; do
+              n=$((n+1))
+              if [ "$n" -ge 2 ]; then echo "retry: still failing after $n attempts"; return 1; fi
+              echo "retry $n: $*"; sleep 15
+            done
+          }
           START=$(date +%s)
-          ./gradlew :app:compileDebugUnitTestKotlin --console=plain
+          retry ./gradlew :app:compileDebugUnitTestKotlin --console=plain
           echo "compile-unit-tests elapsed=$(($(date +%s)-START))s"
       - name: One test class, twenty minutes
         timeout-minutes: 20
