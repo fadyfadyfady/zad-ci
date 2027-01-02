@@ -68,7 +68,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ${{ env.PRIVATE_REPO }}
-          ref: ${{ needs.compile.outputs.sha }}
+          # 2027-01-02: this read `needs.compile.outputs.sha` - the job's own
+          # output, which is empty at that point - so it always fell back to the
+          # default branch and the `ref` input could never reach a test job. The
+          # gate now checks out the requested ref, and every other job follows
+          # the SHA it names, so a branch can be measured before it lands.
+          ref: ${{ inputs.ref || 'main' }}
           ssh-key: ${{ secrets.ZAD_DEPLOY_KEY }}
           persist-credentials: false
       - name: Name the tree
