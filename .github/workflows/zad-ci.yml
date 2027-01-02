@@ -125,7 +125,7 @@ jobs:
   # never hides the other 157.
   tests:
     needs: compile
-    if: inputs.diagnose != '1' && inputs.apk != '1' && inputs.retest != '1' && inputs.screens != '1'
+    if: inputs.diagnose != '1' && inputs.apk != '1' && inputs.retest != '1' && inputs.screens != '1' && inputs.release != '1'
     runs-on: ubuntu-latest
     # 2027-01-01: was 20. Measured: every cancelled job in run 53101655579
     # ran exactly 1,215 s and was killed mid-test, so the heavy Integration*
