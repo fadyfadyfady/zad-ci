@@ -728,6 +728,55 @@ jobs:
             cls: 'com.shahd.kitchen.Integration61DisplayRenderTest'
           - name: widened
             cls: 'com.shahd.kitchen.WidenedDisplayRenderTest'
+          # 2027-01-02 matrix53285691176: the 23 classes that failed in matrix 53285691176
+          # (Kitchen 2da66a78). One class per job, one fork, same tree - a class
+          # that passes here is NOT fixed, it is unverified under load.
+          - name: m-t010
+            cls: 'com.shahd.kitchen.Batch2RenderTest'
+          - name: m-t017
+            cls: 'com.shahd.kitchen.ChallengesRenderTest'
+          - name: m-t036
+            cls: 'com.shahd.kitchen.FilterCountsCheckTest'
+          - name: m-t037
+            cls: 'com.shahd.kitchen.FiltersBatchCheckTest'
+          - name: m-t065
+            cls: 'com.shahd.kitchen.Integration24DisplayRenderTest'
+          - name: m-t101
+            cls: 'com.shahd.kitchen.CardQualifierRenderTest'
+          - name: m-t108
+            cls: 'com.shahd.kitchen.JourneyRenderTest'
+          - name: m-t122
+            cls: 'com.shahd.kitchen.OccasionsRenderTest'
+          - name: m-t123
+            cls: 'com.shahd.kitchen.OwnerDecisionsRenderTest'
+          - name: m-t125
+            cls: 'com.shahd.kitchen.PersonalityRenderTest'
+          - name: m-t126
+            cls: 'com.shahd.kitchen.Phase2RenderTest'
+          - name: m-t128
+            cls: 'com.shahd.kitchen.Phase4RenderTest'
+          - name: m-t129
+            cls: 'com.shahd.kitchen.PhotoVerificationCheckTest'
+          - name: m-t130
+            cls: 'com.shahd.kitchen.PickerEndOfListTest'
+          - name: m-t136
+            cls: 'com.shahd.kitchen.PlannerPickRegressionTest'
+          - name: m-t137
+            cls: 'com.shahd.kitchen.PrepFreezeThreeWaysCheckTest'
+          - name: m-t138
+            cls: 'com.shahd.kitchen.ProfileRenderTest'
+          - name: m-t139
+            cls: 'com.shahd.kitchen.QaScenarioPackTest'
+          - name: m-t141
+            cls: 'com.shahd.kitchen.RealScreensRenderTest'
+          - name: m-t143
+            cls: 'com.shahd.kitchen.RecipeDetailsShareRenderTest'
+          - name: m-t150
+            cls: 'com.shahd.kitchen.SchedulerTimelineRenderTest'
+          - name: m-t153
+            cls: 'com.shahd.kitchen.ServingsScalerPressTest'
+          - name: m-t154
+            cls: 'com.shahd.kitchen.StreetAltNamesCheckTest'
     steps:
       - uses: actions/checkout@v4
         with:
